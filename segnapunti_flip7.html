@@ -392,8 +392,12 @@
 
     .kp-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       gap: 8px;
+    }
+
+    .kp-key.wide {
+      grid-column: span 4;
     }
 
     .kp-key {
@@ -535,15 +539,16 @@
         <button class="kp-key" data-key="1">1</button>
         <button class="kp-key" data-key="2">2</button>
         <button class="kp-key" data-key="3">3</button>
+        <button class="kp-key" data-key="-">−</button>
         <button class="kp-key" data-key="4">4</button>
         <button class="kp-key" data-key="5">5</button>
         <button class="kp-key" data-key="6">6</button>
+        <button class="kp-key warn" data-key="C">C</button>
         <button class="kp-key" data-key="7">7</button>
         <button class="kp-key" data-key="8">8</button>
         <button class="kp-key" data-key="9">9</button>
-        <button class="kp-key warn" data-key="C">C</button>
-        <button class="kp-key" data-key="0">0</button>
         <button class="kp-key" data-key="BS">⌫</button>
+        <button class="kp-key wide" data-key="0">0</button>
       </div>
 
       <div class="kp-footer">
@@ -669,6 +674,21 @@
         return player.rounds.reduce((a, b) => a + b, 0);
       }
 
+      function clampRoundValue(n) {
+        const value = Math.round(Number(n) || 0);
+        return Math.max(-999, Math.min(999, value));
+      }
+
+      function parseKeypadValue(input) {
+        if (input === '' || input === '-') return 0;
+        const value = parseInt(input, 10);
+        return Number.isFinite(value) ? clampRoundValue(value) : 0;
+      }
+
+      function keypadDigitCount(input) {
+        return input.replace('-', '').length;
+      }
+
       function showToast(msg) {
         toastEl.textContent = msg;
         toastEl.classList.add('show');
@@ -702,7 +722,7 @@
                 players: parsed.players.slice(0, MAX_PLAYERS).map(p => ({
                   id: p.id || uid(),
                   name: String(p.name || 'Giocatore').slice(0, 18),
-                  rounds: Array.isArray(p.rounds) ? p.rounds.map(n => Math.max(0, Number(n) || 0)) : []
+                  rounds: Array.isArray(p.rounds) ? p.rounds.map(n => clampRoundValue(n)) : []
                 })),
                 undoStack: Array.isArray(parsed.undoStack) ? parsed.undoStack.slice(-25) : [],
                 updatedAt: parsed.updatedAt || Date.now()
@@ -1008,7 +1028,7 @@
         if (!p) return;
         const total = sumRounds(p);
         const last = p.rounds.length > 0 ? p.rounds[p.rounds.length - 1] : null;
-        const entered = keypadInput === '' ? 0 : parseInt(keypadInput, 10);
+        const entered = parseKeypadValue(keypadInput);
 
         kpPlayerName.textContent = p.name;
         kpCurrentTotal.textContent = `Totale attuale: ${total} / ${MAX_LEDS}`;
@@ -1042,9 +1062,20 @@
           keypadInput = '';
         } else if (k === 'BS') {
           keypadInput = keypadInput.slice(0, -1);
+        } else if (k === '-') {
+          if (keypadInput.startsWith('-')) {
+            keypadInput = keypadInput.slice(1);
+          } else if (keypadInput === '' || keypadInput === '0') {
+            keypadInput = '-';
+          } else {
+            keypadInput = '-' + keypadInput;
+          }
         } else if (/^\d$/.test(k)) {
-          if (keypadInput.length < 3) {
-            keypadInput = (keypadInput === '0' ? k : keypadInput + k);
+          const negative = keypadInput.startsWith('-');
+          const digits = negative ? keypadInput.slice(1) : keypadInput;
+          if (keypadDigitCount(keypadInput) < 3) {
+            const nextDigits = (digits === '' || digits === '0') ? k : digits + k;
+            keypadInput = (negative ? '-' : '') + nextDigits;
           }
         }
         updateKeypadUI();
@@ -1072,14 +1103,18 @@
       document.getElementById('kpConfirmBtn').addEventListener('click', () => {
         const p = state.players.find(pl => pl.id === activePlayerId);
         if (!p) return;
-        const val = keypadInput === '' ? 0 : Math.min(999, parseInt(keypadInput, 10));
+        const val = parseKeypadValue(keypadInput);
 
         if (keypadMode === 'edit' && p.rounds.length > 0) {
+          if (keypadInput === '' || keypadInput === '-') {
+            closeKeypad();
+            return;
+          }
           pushUndoSnapshot();
           p.rounds[p.rounds.length - 1] = val;
           showToast(`${p.name}: ultimo round corretto a ${val}`);
         } else {
-          if (keypadInput === '') {
+          if (keypadInput === '' || keypadInput === '-') {
             closeKeypad();
             return;
           }
