@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Flip 7 — Tabellone LED</title>
+  <style>
+    :root {
+      --bg: #070a0f;
+      --surface: #0f1622;
+      --surface-2: #162032;
+      --border: #1f2d44;
+      --text: #e8eef7;
+      --muted: #8ea0ba;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100dvh;
+      width: 100%;
+      background: radial-gradient(circle at 50% 0%, #10192b 0%, var(--bg) 60%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+    }
+
+    /* HEADER */
+    header {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: calc(env(safe-area-inset-top) + 6px) 8px 6px;
+      background: rgba(10, 15, 25, 0.92);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+      z-index: 10;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .brand-badge {
+      background: linear-gradient(135deg, #22c55e, #0ea5e9);
+      color: #05080d;
+      font-weight: 900;
+      font-size: 0.72rem;
+      padding: 3px 6px;
+      border-radius: 6px;
+      letter-spacing: 0.4px;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-weight: 700;
+      font-size: 0.9rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .save-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 6px var(--ok);
+      flex-shrink: 0;
+      transition: transform 0.2s ease;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: transform 0.08s ease, background 0.15s ease;
+    }
+
+    button:active { transform: scale(0.95); }
+    button:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
+
+    button.active-toggle {
+      background: rgba(34, 197, 94, 0.16);
+      border-color: rgba(34, 197, 94, 0.65);
+      color: #86efac;
+    }
+
+    button.primary {
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      border-color: transparent;
+      color: #fff;
+    }
+
+    button.danger {
+      background: rgba(239, 68, 68, 0.14);
+      border-color: rgba(239, 68, 68, 0.5);
+      color: #fca5a5;
+    }
+
+    button.warn {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(245, 158, 11, 0.5);
+      color: #fcd34d;
+    }
+
+    /* BOARD AREA — TUTTE LE BANDE STRETTE E ATTACCATE */
+    main {
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      display: flex;
+      padding: 2px 1px calc(env(safe-area-inset-bottom) + 2px);
+      overflow: hidden;
+    }
+
+    .board-track {
+      display: flex;
+      width: 100%;
+      height: 100%;
+      gap: 0;
+      justify-content: stretch;
+      background: #06090f;
+      overflow: hidden;
+    }
+
+    .band {
+      flex: 1 1 0;
+      min-width: 0;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      background: #0b111c;
+      border-right: 1px solid rgba(31, 45, 68, 0.6);
+      overflow: hidden;
+    }
+
+    .band:last-child {
+      border-right: none;
+    }
+
+    .band.winner {
+      box-shadow: inset 0 0 0 1px #f59e0b, inset 0 0 8px rgba(245, 158, 11, 0.35);
+    }
+
+    .band-header {
+      flex: 0 0 104px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      background: linear-gradient(180deg, #162134, #0c1320);
+      border-bottom: 1px solid #1d2b42;
+      padding: 0;
+      overflow: hidden;
+    }
+
+    .band-header:active {
+      background: #24385a;
+    }
+
+    .band-name {
+      transform: rotate(-90deg);
+      white-space: nowrap;
+      font-size: 0.62rem;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+      line-height: 1;
+      color: #f1f5f9;
+      text-align: center;
+      max-width: 98px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
+    }
+
+    .win-badge {
+      position: absolute;
+      top: 2px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.45rem;
+      background: #f59e0b;
+      color: #0b0e14;
+      font-weight: 900;
+      border-radius: 2px;
+      padding: 0 2px;
+      line-height: 1.2;
+    }
+
+    .led-wrap {
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      position: relative;
+      background: #06090f;
+      cursor: pointer;
+    }
+
+    .led-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .band-footer {
+      flex: 0 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0f1623;
+      border-top: 1px solid #1d2b42;
+      cursor: pointer;
+      padding: 0;
+      overflow: hidden;
+    }
+
+    .band-score {
+      font-size: 0.62rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.5px;
+      color: #f8fafc;
+      line-height: 1;
+    }
+
+    .band.winner .band-score {
+      color: #fbbf24;
+    }
+
+    /* MODALS */
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 6, 12, 0.78);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 100;
+      padding: 12px;
+      padding-bottom: calc(env(safe-area-inset-bottom) + 12px);
+    }
+
+    .backdrop.open { display: flex; }
+
+    @media (min-width: 700px) {
+      .backdrop { align-items: center; }
+    }
+
+    .sheet {
+      width: 100%;
+      max-width: 420px;
+      background: var(--surface);
+      border: 1px solid #243552;
+      border-radius: 20px;
+      padding: 16px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+      animation: sheetIn 0.16s ease-out;
+      max-height: 92dvh;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    @keyframes sheetIn {
+      from { transform: translateY(20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .sheet-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .sheet-title { font-size: 1.05rem; font-weight: 800; margin: 0; }
+    .sheet-sub { font-size: 0.78rem; color: var(--muted); }
+
+    /* KEYPAD */
+    .kp-display {
+      background: #070b12;
+      border: 1px solid #22324d;
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .kp-mode-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    .kp-mode-badge {
+      padding: 2px 7px;
+      border-radius: 99px;
+      font-weight: 700;
+      font-size: 0.7rem;
+      background: rgba(56, 189, 248, 0.16);
+      color: #7dd3fc;
+    }
+
+    .kp-mode-badge.edit {
+      background: rgba(245, 158, 11, 0.2);
+      color: #fcd34d;
+    }
+
+    .kp-value-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .kp-input {
+      font-size: 2.3rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 1px;
+      color: #f8fafc;
+      min-height: 44px;
+    }
+
+    .kp-preview {
+      font-size: 0.85rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+
+    .kp-preview strong { color: var(--ok); font-size: 1.05rem; }
+
+    .kp-history-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid #1d2c45;
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 0.78rem;
+    }
+
+    .kp-history-actions { display: flex; gap: 6px; }
+
+    .kp-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .kp-key {
+      height: 54px;
+      font-size: 1.35rem;
+      font-weight: 700;
+      border-radius: 12px;
+      background: var(--surface-2);
+      border: 1px solid #263855;
+      color: var(--text);
+    }
+
+    .kp-key:active { background: #243757; }
+
+    .kp-footer {
+      display: grid;
+      grid-template-columns: 1fr 1.5fr;
+      gap: 8px;
+    }
+
+    .kp-footer button { height: 48px; font-size: 0.95rem; border-radius: 12px; }
+
+    /* PLAYERS MANAGER */
+    .players-list {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 36dvh;
+      padding-right: 2px;
+    }
+
+    .player-row { display: flex; align-items: center; gap: 6px; }
+
+    .player-row input {
+      flex: 1;
+      background: #080d16;
+      border: 1px solid #243552;
+      color: var(--text);
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-size: 0.9rem;
+    }
+
+    .presets-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .presets-row button { flex: 1; min-width: 72px; }
+
+    .io-row {
+      display: flex;
+      gap: 6px;
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+    }
+
+    .io-row button { flex: 1; }
+
+    .toast {
+      position: fixed;
+      top: 52px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid #334155;
+      color: #f8fafc;
+      padding: 7px 14px;
+      border-radius: 99px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 200;
+      white-space: nowrap;
+    }
+
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 440px) {
+      .brand-title { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      <div class="brand-badge">FLIP 7</div>
+      <div class="brand-title">Tabellone LED</div>
+      <div class="save-dot" id="saveDot" title="Salvataggio automatico attivo"></div>
+    </div>
+    <div class="header-actions">
+      <button id="btnUndo" title="Annulla ultima azione" disabled>↩</button>
+      <button id="btnWake" title="Mantieni schermo acceso">☀︎</button>
+      <button id="btnPlayers" title="Gestisci giocatori e backup">👥</button>
+      <button id="btnReset" class="danger" title="Nuova partita">↺</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="board-track" id="boardTrack"></div>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <!-- TASTIERINO NUMERICO -->
+  <div class="backdrop" id="keypadBackdrop">
+    <div class="sheet" role="dialog" aria-modal="true">
+      <div class="sheet-head">
+        <div>
+          <h2 class="sheet-title" id="kpPlayerName">Giocatore</h2>
+          <div class="sheet-sub" id="kpCurrentTotal">Totale attuale: 0 / 200</div>
+        </div>
+        <button id="kpCloseTop">✕</button>
+      </div>
+
+      <div class="kp-history-bar" id="kpHistoryBar" style="display:none;">
+        <span>Ultimo round: <strong id="kpLastRoundVal">0</strong></span>
+        <div class="kp-history-actions">
+          <button class="warn" id="kpEditLastBtn" style="padding:4px 8px; font-size:0.74rem;">Modifica ultimo</button>
+          <button class="danger" id="kpDeleteLastBtn" style="padding:4px 8px; font-size:0.74rem;">Elimina</button>
+        </div>
+      </div>
+
+      <div class="kp-display">
+        <div class="kp-mode-row">
+          <span class="kp-mode-badge" id="kpModeBadge">NUOVO ROUND</span>
+          <span id="kpRoundsCount">0 round</span>
+        </div>
+        <div class="kp-value-row">
+          <div class="kp-input" id="kpInputDisplay">0</div>
+          <div class="kp-preview">
+            Nuovo totale<br />
+            <strong id="kpPreviewTotal">0</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="kp-grid" id="kpGrid">
+        <button class="kp-key" data-key="1">1</button>
+        <button class="kp-key" data-key="2">2</button>
+        <button class="kp-key" data-key="3">3</button>
+        <button class="kp-key" data-key="4">4</button>
+        <button class="kp-key" data-key="5">5</button>
+        <button class="kp-key" data-key="6">6</button>
+        <button class="kp-key" data-key="7">7</button>
+        <button class="kp-key" data-key="8">8</button>
+        <button class="kp-key" data-key="9">9</button>
+        <button class="kp-key warn" data-key="C">C</button>
+        <button class="kp-key" data-key="0">0</button>
+        <button class="kp-key" data-key="BS">⌫</button>
+      </div>
+
+      <div class="kp-footer">
+        <button id="kpCancelBtn">Annulla</button>
+        <button class="primary" id="kpConfirmBtn">Conferma OK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GESTIONE GIOCATORI & BACKUP -->
+  <div class="backdrop" id="playersBackdrop">
+    <div class="sheet" role="dialog" aria-modal="true">
+      <div class="sheet-head">
+        <div>
+          <h2 class="sheet-title">Giocatori (max 18)</h2>
+          <div class="sheet-sub" id="lastSavedLabel">Ultimo salvataggio: —</div>
+        </div>
+        <button id="playersCloseBtn">✕</button>
+      </div>
+
+      <div class="presets-row">
+        <button id="preset4">Preset 4</button>
+        <button id="preset8">Preset 8</button>
+        <button id="preset18">Preset 18</button>
+      </div>
+
+      <div class="players-list" id="playersList"></div>
+
+      <div style="display:flex; gap:6px;">
+        <input id="newPlayerInput" type="text" placeholder="Nuovo giocatore..." maxlength="18"
+          style="flex:1; background:#080d16; border:1px solid #243552; color:var(--text); border-radius:9px; padding:9px 10px; font-size:0.9rem;" />
+        <button class="primary" id="addPlayerBtn">+ Aggiungi</button>
+      </div>
+
+      <div class="io-row">
+        <button id="exportBtn">↓ Esporta JSON</button>
+        <button id="importBtn">↑ Importa JSON</button>
+        <input type="file" id="importFile" accept="application/json" style="display:none;" />
+      </div>
+    </div>
+  </div>
+
+  <!-- CONFERMA RESET -->
+  <div class="backdrop" id="resetBackdrop">
+    <div class="sheet" role="dialog" aria-modal="true">
+      <h2 class="sheet-title">Nuova Partita?</h2>
+      <p class="sheet-sub" style="margin:0; font-size:0.88rem; line-height:1.45;">
+        Tutti i punteggi verranno azzerati e i LED si spegneranno. I nomi dei giocatori resteranno salvati.
+      </p>
+      <div class="kp-footer">
+        <button id="resetCancelBtn">Annulla</button>
+        <button class="danger" id="resetConfirmBtn">Sì, azzera tutto</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = 'flip7_led_scorer_v1';
+      const MAX_PLAYERS = 18;
+      const MIN_PLAYERS = 2;
+      const MAX_LEDS = 200;
+
+      const DEFAULT_NAMES = [
+        'Nicola', 'Alba', 'Francesco', 'Mario', 'Marco', 'Giulia',
+        'Luca', 'Sara', 'Paolo', 'Elena', 'Matteo', 'Chiara',
+        'Davide', 'Anna', 'Simone', 'Laura', 'Andrea', 'Marta'
+      ];
+
+      let state = {
+        players: [],
+        undoStack: [],
+        updatedAt: Date.now()
+      };
+
+      const displayedScores = new Map();
+      const canvasRefs = new Map();
+      let animFrameId = null;
+
+      let activePlayerId = null;
+      let keypadInput = '';
+      let keypadMode = 'add';
+
+      let wakeLock = null;
+      let wakeEnabled = false;
+
+      const boardTrack = document.getElementById('boardTrack');
+      const btnUndo = document.getElementById('btnUndo');
+      const btnWake = document.getElementById('btnWake');
+      const btnPlayers = document.getElementById('btnPlayers');
+      const btnReset = document.getElementById('btnReset');
+      const saveDot = document.getElementById('saveDot');
+      const toastEl = document.getElementById('toast');
+
+      const keypadBackdrop = document.getElementById('keypadBackdrop');
+      const kpPlayerName = document.getElementById('kpPlayerName');
+      const kpCurrentTotal = document.getElementById('kpCurrentTotal');
+      const kpHistoryBar = document.getElementById('kpHistoryBar');
+      const kpLastRoundVal = document.getElementById('kpLastRoundVal');
+      const kpEditLastBtn = document.getElementById('kpEditLastBtn');
+      const kpDeleteLastBtn = document.getElementById('kpDeleteLastBtn');
+      const kpModeBadge = document.getElementById('kpModeBadge');
+      const kpRoundsCount = document.getElementById('kpRoundsCount');
+      const kpInputDisplay = document.getElementById('kpInputDisplay');
+      const kpPreviewTotal = document.getElementById('kpPreviewTotal');
+
+      const playersBackdrop = document.getElementById('playersBackdrop');
+      const playersList = document.getElementById('playersList');
+      const newPlayerInput = document.getElementById('newPlayerInput');
+      const lastSavedLabel = document.getElementById('lastSavedLabel');
+      const importFile = document.getElementById('importFile');
+
+      const resetBackdrop = document.getElementById('resetBackdrop');
+
+      function uid() {
+        return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+      }
+
+      function sumRounds(player) {
+        return player.rounds.reduce((a, b) => a + b, 0);
+      }
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => toastEl.classList.remove('show'), 1800);
+      }
+
+      function pulseSaveDot() {
+        saveDot.style.transform = 'scale(1.5)';
+        setTimeout(() => (saveDot.style.transform = 'scale(1)'), 180);
+      }
+
+      function saveState() {
+        state.updatedAt = Date.now();
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          pulseSaveDot();
+          updateLastSavedLabel();
+        } catch (err) {
+          console.warn('Errore salvataggio localStorage:', err);
+        }
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.players) && parsed.players.length >= MIN_PLAYERS) {
+              state = {
+                players: parsed.players.slice(0, MAX_PLAYERS).map(p => ({
+                  id: p.id || uid(),
+                  name: String(p.name || 'Giocatore').slice(0, 18),
+                  rounds: Array.isArray(p.rounds) ? p.rounds.map(n => Math.max(0, Number(n) || 0)) : []
+                })),
+                undoStack: Array.isArray(parsed.undoStack) ? parsed.undoStack.slice(-25) : [],
+                updatedAt: parsed.updatedAt || Date.now()
+              };
+              return;
+            }
+          }
+        } catch (err) {
+          console.warn('Stato non valido, carico default:', err);
+        }
+        state = {
+          players: DEFAULT_NAMES.slice(0, 18).map(name => ({ id: uid(), name, rounds: [] })),
+          undoStack: [],
+          updatedAt: Date.now()
+        };
+        saveState();
+      }
+
+      function updateLastSavedLabel() {
+        const d = new Date(state.updatedAt);
+        lastSavedLabel.textContent = 'Ultimo salvataggio: ' + d.toLocaleTimeString('it-IT');
+      }
+
+      function pushUndoSnapshot() {
+        state.undoStack.push(JSON.stringify(state.players));
+        if (state.undoStack.length > 25) state.undoStack.shift();
+        btnUndo.disabled = state.undoStack.length === 0;
+      }
+
+      function performGlobalUndo() {
+        if (!state.undoStack.length) return;
+        state.players = JSON.parse(state.undoStack.pop());
+        btnUndo.disabled = state.undoStack.length === 0;
+        saveState();
+        renderBoard();
+        showToast('Ultima azione annullata');
+      }
+
+      function ledColorForIndex(i) {
+        const t = i / MAX_LEDS;
+        if (t < 0.45) return '#22c55e';
+        if (t < 0.72) return '#eab308';
+        if (t < 0.90) return '#f97316';
+        return '#ef4444';
+      }
+
+      function drawColumnLEDs(playerId, scoreValue) {
+        const canvas = canvasRefs.get(playerId);
+        if (!canvas) return;
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+
+        const dpr = Math.min(window.devicePixelRatio || 1, 3);
+        const w = Math.floor(rect.width * dpr);
+        const h = Math.floor(rect.height * dpr);
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, w, h);
+
+        const padY = 2 * dpr;
+        const usableH = Math.max(10, h - padY * 2);
+        const step = usableH / MAX_LEDS;
+        const dotH = Math.max(1.2 * dpr, step * 0.65);
+        const dotW = Math.max(2 * dpr, w * 0.84);
+        const cx = (w - dotW) / 2;
+        const activeCount = Math.min(MAX_LEDS, Math.max(0, Math.round(scoreValue)));
+
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.16)';
+        [50, 100, 150].forEach(mark => {
+          const y = h - padY - mark * step;
+          ctx.fillRect(0, y, w, Math.max(1, dpr * 0.5));
+        });
+
+        for (let i = 1; i <= MAX_LEDS; i++) {
+          const y = h - padY - i * step + (step - dotH) / 2;
+          if (i <= activeCount) {
+            const col = ledColorForIndex(i);
+            ctx.fillStyle = col;
+            ctx.shadowColor = col;
+            ctx.shadowBlur = 2.5 * dpr;
+          } else {
+            ctx.fillStyle = '#182233';
+            ctx.shadowBlur = 0;
+          }
+          ctx.fillRect(cx, y, dotW, dotH);
+        }
+        ctx.shadowBlur = 0;
+      }
+
+      function scheduleAnimation() {
+        if (animFrameId) return;
+        const tick = () => {
+          let moving = false;
+          for (const p of state.players) {
+            const target = Math.min(MAX_LEDS, sumRounds(p));
+            const current = displayedScores.has(p.id) ? displayedScores.get(p.id) : target;
+            const diff = target - current;
+            if (Math.abs(diff) > 0.25) {
+              const next = current + diff * 0.22;
+              displayedScores.set(p.id, next);
+              drawColumnLEDs(p.id, next);
+              moving = true;
+            } else {
+              displayedScores.set(p.id, target);
+              drawColumnLEDs(p.id, target);
+            }
+          }
+          if (moving) {
+            animFrameId = requestAnimationFrame(tick);
+          } else {
+            animFrameId = null;
+          }
+        };
+        animFrameId = requestAnimationFrame(tick);
+      }
+
+      function renderBoard() {
+        boardTrack.innerHTML = '';
+        canvasRefs.clear();
+
+        state.players.forEach(p => {
+          const total = sumRounds(p);
+          const isWinner = total >= MAX_LEDS;
+
+          const band = document.createElement('div');
+          band.className = 'band' + (isWinner ? ' winner' : '');
+
+          const header = document.createElement('div');
+          header.className = 'band-header';
+          header.title = `Inserisci o modifica punteggio per ${p.name}`;
+          header.innerHTML = `${isWinner ? '<span class="win-badge">WIN</span>' : ''}<div class="band-name"></div>`;
+          header.querySelector('.band-name').textContent = p.name;
+          header.addEventListener('click', () => openKeypad(p.id));
+
+          const ledWrap = document.createElement('div');
+          ledWrap.className = 'led-wrap';
+          ledWrap.addEventListener('click', () => openKeypad(p.id));
+
+          const canvas = document.createElement('canvas');
+          canvas.className = 'led-canvas';
+          ledWrap.appendChild(canvas);
+          canvasRefs.set(p.id, canvas);
+
+          const footer = document.createElement('div');
+          footer.className = 'band-footer';
+          footer.addEventListener('click', () => openKeypad(p.id));
+          footer.innerHTML = `<div class="band-score">${total}</div>`;
+
+          band.appendChild(header);
+          band.appendChild(ledWrap);
+          band.appendChild(footer);
+          boardTrack.appendChild(band);
+
+          if (!displayedScores.has(p.id)) {
+            displayedScores.set(p.id, total);
+          }
+        });
+
+        btnUndo.disabled = state.undoStack.length === 0;
+        requestAnimationFrame(() => scheduleAnimation());
+      }
+
+      function openKeypad(playerId) {
+        const p = state.players.find(pl => pl.id === playerId);
+        if (!p) return;
+        activePlayerId = playerId;
+        keypadMode = 'add';
+        keypadInput = '';
+        updateKeypadUI();
+        keypadBackdrop.classList.add('open');
+      }
+
+      function closeKeypad() {
+        keypadBackdrop.classList.remove('open');
+        activePlayerId = null;
+        keypadInput = '';
+      }
+
+      function updateKeypadUI() {
+        const p = state.players.find(pl => pl.id === activePlayerId);
+        if (!p) return;
+        const total = sumRounds(p);
+        const last = p.rounds.length > 0 ? p.rounds[p.rounds.length - 1] : null;
+        const entered = keypadInput === '' ? 0 : parseInt(keypadInput, 10);
+
+        kpPlayerName.textContent = p.name;
+        kpCurrentTotal.textContent = `Totale attuale: ${total} / ${MAX_LEDS}`;
+        kpRoundsCount.textContent = `${p.rounds.length} round`;
+
+        if (last !== null) {
+          kpHistoryBar.style.display = 'flex';
+          kpLastRoundVal.textContent = last;
+        } else {
+          kpHistoryBar.style.display = 'none';
+        }
+
+        if (keypadMode === 'edit' && last !== null) {
+          kpModeBadge.textContent = `MODIFICA ULTIMO (${last})`;
+          kpModeBadge.classList.add('edit');
+          kpPreviewTotal.textContent = `${total - last + entered}`;
+        } else {
+          kpModeBadge.textContent = 'NUOVO ROUND';
+          kpModeBadge.classList.remove('edit');
+          kpPreviewTotal.textContent = `${total + entered}`;
+        }
+
+        kpInputDisplay.textContent = keypadInput === '' ? '0' : keypadInput;
+      }
+
+      document.getElementById('kpGrid').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-key]');
+        if (!btn) return;
+        const k = btn.dataset.key;
+        if (k === 'C') {
+          keypadInput = '';
+        } else if (k === 'BS') {
+          keypadInput = keypadInput.slice(0, -1);
+        } else if (/^\d$/.test(k)) {
+          if (keypadInput.length < 3) {
+            keypadInput = (keypadInput === '0' ? k : keypadInput + k);
+          }
+        }
+        updateKeypadUI();
+      });
+
+      kpEditLastBtn.addEventListener('click', () => {
+        const p = state.players.find(pl => pl.id === activePlayerId);
+        if (!p || !p.rounds.length) return;
+        keypadMode = 'edit';
+        keypadInput = String(p.rounds[p.rounds.length - 1]);
+        updateKeypadUI();
+      });
+
+      kpDeleteLastBtn.addEventListener('click', () => {
+        const p = state.players.find(pl => pl.id === activePlayerId);
+        if (!p || !p.rounds.length) return;
+        pushUndoSnapshot();
+        const removed = p.rounds.pop();
+        saveState();
+        closeKeypad();
+        renderBoard();
+        showToast(`Round (${removed}) eliminato`);
+      });
+
+      document.getElementById('kpConfirmBtn').addEventListener('click', () => {
+        const p = state.players.find(pl => pl.id === activePlayerId);
+        if (!p) return;
+        const val = keypadInput === '' ? 0 : Math.min(999, parseInt(keypadInput, 10));
+
+        if (keypadMode === 'edit' && p.rounds.length > 0) {
+          pushUndoSnapshot();
+          p.rounds[p.rounds.length - 1] = val;
+          showToast(`${p.name}: ultimo round corretto a ${val}`);
+        } else {
+          if (keypadInput === '') {
+            closeKeypad();
+            return;
+          }
+          pushUndoSnapshot();
+          p.rounds.push(val);
+          if (sumRounds(p) >= MAX_LEDS) {
+            showToast(`🏆 ${p.name} ha raggiunto 200+!`);
+          }
+        }
+        saveState();
+        closeKeypad();
+        renderBoard();
+      });
+
+      document.getElementById('kpCancelBtn').addEventListener('click', closeKeypad);
+      document.getElementById('kpCloseTop').addEventListener('click', closeKeypad);
+      keypadBackdrop.addEventListener('click', (e) => {
+        if (e.target === keypadBackdrop) closeKeypad();
+      });
+
+      function renderPlayersModal() {
+        playersList.innerHTML = '';
+        state.players.forEach((p, idx) => {
+          const row = document.createElement('div');
+          row.className = 'player-row';
+
+          const inp = document.createElement('input');
+          inp.type = 'text';
+          inp.maxLength = 18;
+          inp.value = p.name;
+          inp.addEventListener('change', () => {
+            p.name = inp.value.trim() || `Giocatore ${idx + 1}`;
+            saveState();
+            renderBoard();
+          });
+
+          const del = document.createElement('button');
+          del.className = 'danger';
+          del.textContent = '✕';
+          del.disabled = state.players.length <= MIN_PLAYERS;
+          del.addEventListener('click', () => {
+            if (state.players.length <= MIN_PLAYERS) return;
+            pushUndoSnapshot();
+            state.players.splice(idx, 1);
+            displayedScores.delete(p.id);
+            saveState();
+            renderPlayersModal();
+            renderBoard();
+          });
+
+          row.appendChild(inp);
+          row.appendChild(del);
+          playersList.appendChild(row);
+        });
+        updateLastSavedLabel();
+      }
+
+      btnPlayers.addEventListener('click', () => {
+        renderPlayersModal();
+        playersBackdrop.classList.add('open');
+      });
+
+      document.getElementById('playersCloseBtn').addEventListener('click', () => {
+        playersBackdrop.classList.remove('open');
+      });
+      playersBackdrop.addEventListener('click', (e) => {
+        if (e.target === playersBackdrop) playersBackdrop.classList.remove('open');
+      });
+
+      document.getElementById('addPlayerBtn').addEventListener('click', () => {
+        if (state.players.length >= MAX_PLAYERS) {
+          showToast(`Massimo ${MAX_PLAYERS} giocatori`);
+          return;
+        }
+        const name = newPlayerInput.value.trim() || `Giocatore ${state.players.length + 1}`;
+        pushUndoSnapshot();
+        state.players.push({ id: uid(), name: name.slice(0, 18), rounds: [] });
+        newPlayerInput.value = '';
+        saveState();
+        renderPlayersModal();
+        renderBoard();
+      });
+
+      function applyPreset(count) {
+        pushUndoSnapshot();
+        state.players = DEFAULT_NAMES.slice(0, count).map(name => ({
+          id: uid(),
+          name,
+          rounds: []
+        }));
+        displayedScores.clear();
+        saveState();
+        renderPlayersModal();
+        renderBoard();
+        showToast(`Preset da ${count} giocatori caricato`);
+      }
+
+      document.getElementById('preset4').addEventListener('click', () => applyPreset(4));
+      document.getElementById('preset8').addEventListener('click', () => applyPreset(8));
+      document.getElementById('preset18').addEventListener('click', () => applyPreset(18));
+
+      document.getElementById('exportBtn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `flip7-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Backup JSON scaricato');
+      });
+
+      document.getElementById('importBtn').addEventListener('click', () => importFile.click());
+      importFile.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const data = JSON.parse(reader.result);
+            if (!data || !Array.isArray(data.players) || data.players.length < MIN_PLAYERS) {
+              throw new Error('Formato non valido');
+            }
+            pushUndoSnapshot();
+            state.players = data.players.slice(0, MAX_PLAYERS);
+            displayedScores.clear();
+            saveState();
+            renderPlayersModal();
+            renderBoard();
+            showToast('Backup ripristinato!');
+          } catch {
+            showToast('File JSON non valido');
+          }
+        };
+        reader.readAsText(file);
+        importFile.value = '';
+      });
+
+      btnReset.addEventListener('click', () => resetBackdrop.classList.add('open'));
+      document.getElementById('resetCancelBtn').addEventListener('click', () => resetBackdrop.classList.remove('open'));
+      resetBackdrop.addEventListener('click', (e) => {
+        if (e.target === resetBackdrop) resetBackdrop.classList.remove('open');
+      });
+      document.getElementById('resetConfirmBtn').addEventListener('click', () => {
+        pushUndoSnapshot();
+        state.players.forEach(p => (p.rounds = []));
+        saveState();
+        resetBackdrop.classList.remove('open');
+        renderBoard();
+        showToast('Partita azzerata');
+      });
+
+      btnUndo.addEventListener('click', performGlobalUndo);
+
+      async function toggleWakeLock() {
+        if (!('wakeLock' in navigator)) {
+          showToast('Wake Lock non supportato da questo browser');
+          return;
+        }
+        try {
+          if (!wakeEnabled) {
+            wakeLock = await navigator.wakeLock.request('screen');
+            wakeEnabled = true;
+            btnWake.classList.add('active-toggle');
+            showToast('Schermo mantenuto acceso');
+            wakeLock.addEventListener('release', () => {
+              if (!wakeEnabled) btnWake.classList.remove('active-toggle');
+            });
+          } else {
+            wakeEnabled = false;
+            if (wakeLock) await wakeLock.release();
+            wakeLock = null;
+            btnWake.classList.remove('active-toggle');
+            showToast('Standby schermo ripristinato');
+          }
+        } catch {
+          showToast('Impossibile attivare Wake Lock');
+        }
+      }
+      btnWake.addEventListener('click', toggleWakeLock);
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+          saveState();
+        } else if (document.visibilityState === 'visible' && wakeEnabled) {
+          navigator.wakeLock?.request('screen').then(wl => (wakeLock = wl)).catch(() => {});
+        }
+      });
+      window.addEventListener('pagehide', saveState);
+      window.addEventListener('beforeunload', saveState);
+      window.addEventListener('resize', () => scheduleAnimation());
+
+      loadState();
+      renderBoard();
+    })();
+  </script>
+</body>
+</html>
