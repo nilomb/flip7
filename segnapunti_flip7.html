@@ -179,7 +179,7 @@
     }
 
     .band-header {
-      flex: 0 0 104px;
+      flex: 0 0 var(--band-header-h, 104px);
       position: relative;
       display: flex;
       align-items: center;
@@ -198,16 +198,17 @@
     .band-name {
       transform: rotate(-90deg);
       white-space: nowrap;
-      font-size: 0.62rem;
+      font-size: var(--band-name-size, 0.62rem);
       font-weight: 700;
-      letter-spacing: -0.3px;
+      letter-spacing: 0;
       line-height: 1;
       color: #f1f5f9;
       text-align: center;
-      max-width: 98px;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      max-width: none;
+      overflow: visible;
+      text-overflow: clip;
       pointer-events: none;
+      flex-shrink: 0;
     }
 
     .win-badge {
@@ -240,24 +241,26 @@
     }
 
     .band-footer {
-      flex: 0 0 24px;
+      flex: 0 0 var(--band-footer-h, 24px);
       display: flex;
       align-items: center;
       justify-content: center;
       background: #0f1623;
       border-top: 1px solid #1d2b42;
       cursor: pointer;
-      padding: 0;
+      padding: 0 1px;
       overflow: hidden;
     }
 
     .band-score {
-      font-size: 0.62rem;
+      font-size: var(--band-score-size, 0.62rem);
       font-weight: 800;
       font-variant-numeric: tabular-nums;
-      letter-spacing: -0.5px;
+      letter-spacing: -0.4px;
       color: #f8fafc;
       line-height: 1;
+      white-space: nowrap;
+      overflow: visible;
     }
 
     .band.winner .band-score {
@@ -619,6 +622,9 @@
       const displayedScores = new Map();
       const canvasRefs = new Map();
       let animFrameId = null;
+      const measureCanvas = document.createElement('canvas');
+      const measureCtx = measureCanvas.getContext('2d');
+      const BOARD_FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif';
 
       let activePlayerId = null;
       let keypadInput = '';
@@ -860,7 +866,125 @@
         });
 
         btnUndo.disabled = state.undoStack.length === 0;
-        requestAnimationFrame(() => scheduleAnimation());
+        requestAnimationFrame(() => {
+          fitBoardLabels();
+          scheduleAnimation();
+        });
+      }
+
+      function measureTextWidth(text, fontSizePx, weight) {
+        measureCtx.font = `${weight} ${fontSizePx}px ${BOARD_FONT}`;
+        return measureCtx.measureText(text).width;
+      }
+
+      function nameRectFits(nameEl, headerEl, pad) {
+        const hr = headerEl.getBoundingClientRect();
+        const nr = nameEl.getBoundingClientRect();
+        return (
+          nr.top >= hr.top + pad &&
+          nr.bottom <= hr.bottom - pad &&
+          nr.left >= hr.left + 0.5 &&
+          nr.right <= hr.right - 0.5
+        );
+      }
+
+      function scoreFits(scoreEl, footerEl) {
+        const fr = footerEl.getBoundingClientRect();
+        const sr = scoreEl.getBoundingClientRect();
+        return (
+          sr.left >= fr.left + 0.5 &&
+          sr.right <= fr.right - 0.5 &&
+          sr.top >= fr.top &&
+          sr.bottom <= fr.bottom + 0.5
+        );
+      }
+
+      function fitBoardLabels() {
+        const bands = [...boardTrack.querySelectorAll('.band')];
+        if (!bands.length) return;
+
+        const mainEl = document.querySelector('main');
+        const mainH = mainEl.clientHeight;
+        if (mainH <= 0) return;
+
+        const minColW = Math.min(...bands.map(band => band.getBoundingClientRect().width));
+        const longestName = state.players.reduce((best, p) => (
+          String(p.name || '').length > best.length ? String(p.name || '') : best
+        ), 'W');
+        const hasWinner = state.players.some(p => sumRounds(p) >= MAX_LEDS);
+        const badgeReserve = hasWinner ? 11 : 0;
+
+        const minLedH = Math.max(56, Math.round(mainH * 0.42));
+        let footerH = Math.max(16, Math.min(26, Math.round(minColW + 8)));
+        const maxHeaderH = Math.max(58, mainH - minLedH - footerH);
+
+        let nameSize = Math.max(6, Math.min(14, minColW - 2.5));
+        let headerH = Math.min(maxHeaderH, Math.max(72, Math.ceil(measureTextWidth(longestName, nameSize, 700) + 12 + badgeReserve)));
+
+        const applyNameLayout = () => {
+          document.documentElement.style.setProperty('--band-header-h', `${headerH}px`);
+          document.documentElement.style.setProperty('--band-name-size', `${nameSize}px`);
+          document.documentElement.style.setProperty('--band-footer-h', `${footerH}px`);
+          bands.forEach(band => {
+            const header = band.querySelector('.band-header');
+            if (header) header.style.paddingTop = hasWinner ? '10px' : '0';
+          });
+        };
+
+        applyNameLayout();
+
+        for (let i = 0; i < 48; i++) {
+          const overflowing = bands.filter(band => {
+            const header = band.querySelector('.band-header');
+            const name = band.querySelector('.band-name');
+            return header && name && !nameRectFits(name, header, 2);
+          });
+          if (!overflowing.length) break;
+
+          let lengthClip = false;
+          let widthClip = false;
+          overflowing.forEach(band => {
+            const header = band.querySelector('.band-header');
+            const name = band.querySelector('.band-name');
+            const hr = header.getBoundingClientRect();
+            const nr = name.getBoundingClientRect();
+            if (nr.top < hr.top + 2 || nr.bottom > hr.bottom - 2) lengthClip = true;
+            if (nr.left < hr.left + 0.5 || nr.right > hr.right - 0.5) widthClip = true;
+          });
+
+          if (widthClip && nameSize > 5.5) {
+            nameSize = Math.max(5.5, nameSize - 0.4);
+          } else if (lengthClip && headerH < maxHeaderH) {
+            headerH = Math.min(maxHeaderH, headerH + 3);
+          } else if (lengthClip && nameSize > 5.5) {
+            nameSize = Math.max(5.5, nameSize - 0.4);
+          } else if (widthClip) {
+            nameSize = Math.max(5, nameSize - 0.25);
+          } else {
+            headerH = Math.min(mainH - footerH - 40, headerH + 3);
+          }
+          applyNameLayout();
+        }
+
+        let scoreSize = Math.max(7, Math.min(12, minColW - 1));
+        document.documentElement.style.setProperty('--band-score-size', `${scoreSize}px`);
+        for (let i = 0; i < 24; i++) {
+          const overflowingScore = bands.some(band => {
+            const footer = band.querySelector('.band-footer');
+            const score = band.querySelector('.band-score');
+            return footer && score && !scoreFits(score, footer);
+          });
+          if (!overflowingScore) break;
+          if (scoreSize > 6) {
+            scoreSize = Math.max(6, scoreSize - 0.4);
+            document.documentElement.style.setProperty('--band-score-size', `${scoreSize}px`);
+          } else if (footerH < 32) {
+            footerH += 1;
+            document.documentElement.style.setProperty('--band-footer-h', `${footerH}px`);
+          } else {
+            break;
+          }
+        }
       }
 
       function openKeypad(playerId) {
@@ -1146,7 +1270,22 @@
       });
       window.addEventListener('pagehide', saveState);
       window.addEventListener('beforeunload', saveState);
-      window.addEventListener('resize', () => scheduleAnimation());
+      window.addEventListener('resize', () => {
+        fitBoardLabels();
+        scheduleAnimation();
+      });
+      window.addEventListener('orientationchange', () => {
+        setTimeout(() => {
+          fitBoardLabels();
+          scheduleAnimation();
+        }, 80);
+      });
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', () => {
+          fitBoardLabels();
+          scheduleAnimation();
+        });
+      }
 
       loadState();
       renderBoard();

@@ -1,0 +1,17 @@
+# Flip 7 — Tabellone LED
+
+Segnapunti a colonne LED per il gioco da tavolo Flip 7. Funziona da telefono o computer, senza installazione.
+
+Pagina pubblica: https://nilomb.github.io/segnapunti-flip7/
+
+## Uso
+
+Apri `index.html` dal link GitHub Pages. I punteggi restano salvati nel browser (`localStorage`).
+
+- Tocca una colonna per inserire il punteggio del round
+- ↩ annulla l'ultima azione
+- ☀︎ tiene lo schermo acceso
+- 👥 gestisce giocatori (2–18) e backup JSON
+- ↺ azzera la partita e conserva i nomi
+
+I nomi fino a 18 caratteri restano visibili per intero, anche con 18 giocatori.
