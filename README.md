@@ -9,7 +9,7 @@ Pagina pubblica: https://nilomb.github.io/segnapunti-flip7/
 Apri `index.html` dal link GitHub Pages. I punteggi restano salvati nel browser (`localStorage`).
 
 - Tocca una colonna per inserire il punteggio del round; il tasto − toglie punti
-- ↩ annulla l'ultima azione
+- ↩ annulla l'ultima azione, ↪ la ripristina
 - ☀︎ tiene lo schermo acceso
 - 👥 gestisce giocatori (2–18) e backup JSON
 - ↺ azzera la partita e conserva i nomi

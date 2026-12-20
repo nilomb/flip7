@@ -490,6 +490,7 @@
     </div>
     <div class="header-actions">
       <button id="btnUndo" title="Annulla ultima azione" disabled>↩</button>
+      <button id="btnRedo" title="Ripristina azione annullata" disabled>↪</button>
       <button id="btnWake" title="Mantieni schermo acceso">☀︎</button>
       <button id="btnPlayers" title="Gestisci giocatori e backup">👥</button>
       <button id="btnReset" class="danger" title="Nuova partita">↺</button>
@@ -621,6 +622,7 @@
       let state = {
         players: [],
         undoStack: [],
+        redoStack: [],
         updatedAt: Date.now()
       };
 
@@ -640,6 +642,7 @@
 
       const boardTrack = document.getElementById('boardTrack');
       const btnUndo = document.getElementById('btnUndo');
+      const btnRedo = document.getElementById('btnRedo');
       const btnWake = document.getElementById('btnWake');
       const btnPlayers = document.getElementById('btnPlayers');
       const btnReset = document.getElementById('btnReset');
@@ -725,6 +728,7 @@
                   rounds: Array.isArray(p.rounds) ? p.rounds.map(n => clampRoundValue(n)) : []
                 })),
                 undoStack: Array.isArray(parsed.undoStack) ? parsed.undoStack.slice(-25) : [],
+                redoStack: Array.isArray(parsed.redoStack) ? parsed.redoStack.slice(-25) : [],
                 updatedAt: parsed.updatedAt || Date.now()
               };
               return;
@@ -736,6 +740,7 @@
         state = {
           players: DEFAULT_NAMES.slice(0, 18).map(name => ({ id: uid(), name, rounds: [] })),
           undoStack: [],
+          redoStack: [],
           updatedAt: Date.now()
         };
         saveState();
@@ -746,19 +751,40 @@
         lastSavedLabel.textContent = 'Ultimo salvataggio: ' + d.toLocaleTimeString('it-IT');
       }
 
+      function syncHistoryButtons() {
+        btnUndo.disabled = state.undoStack.length === 0;
+        btnRedo.disabled = !state.redoStack || state.redoStack.length === 0;
+      }
+
       function pushUndoSnapshot() {
+        if (!Array.isArray(state.redoStack)) state.redoStack = [];
         state.undoStack.push(JSON.stringify(state.players));
         if (state.undoStack.length > 25) state.undoStack.shift();
-        btnUndo.disabled = state.undoStack.length === 0;
+        state.redoStack = [];
+        syncHistoryButtons();
       }
 
       function performGlobalUndo() {
         if (!state.undoStack.length) return;
+        if (!Array.isArray(state.redoStack)) state.redoStack = [];
+        state.redoStack.push(JSON.stringify(state.players));
+        if (state.redoStack.length > 25) state.redoStack.shift();
         state.players = JSON.parse(state.undoStack.pop());
-        btnUndo.disabled = state.undoStack.length === 0;
+        syncHistoryButtons();
         saveState();
         renderBoard();
         showToast('Ultima azione annullata');
+      }
+
+      function performGlobalRedo() {
+        if (!state.redoStack || !state.redoStack.length) return;
+        state.undoStack.push(JSON.stringify(state.players));
+        if (state.undoStack.length > 25) state.undoStack.shift();
+        state.players = JSON.parse(state.redoStack.pop());
+        syncHistoryButtons();
+        saveState();
+        renderBoard();
+        showToast('Azione ripristinata');
       }
 
       function ledColorForIndex(i) {
@@ -885,7 +911,7 @@
           }
         });
 
-        btnUndo.disabled = state.undoStack.length === 0;
+        syncHistoryButtons();
         requestAnimationFrame(() => {
           fitBoardLabels();
           scheduleAnimation();
@@ -1268,6 +1294,7 @@
       });
 
       btnUndo.addEventListener('click', performGlobalUndo);
+      btnRedo.addEventListener('click', performGlobalRedo);
 
       async function toggleWakeLock() {
         if (!('wakeLock' in navigator)) {
