@@ -2,7 +2,7 @@
 
 Segnapunti a colonne LED per il gioco da tavolo Flip 7. Funziona da telefono o computer, senza installazione.
 
-Pagina pubblica: https://nilomb.github.io/segnapunti-flip7/
+Pagina pubblica: https://nilomb.github.io/flip7/
 
 ## Uso
 
