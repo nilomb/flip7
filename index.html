@@ -179,12 +179,38 @@
     }
 
     .band.dragging {
-      opacity: 0.55;
+      opacity: 0.42;
     }
 
     .band.drop-target {
-      box-shadow: inset 0 0 0 1px #38bdf8, inset 0 0 10px rgba(56, 189, 248, 0.28);
+      box-shadow: inset 0 0 0 2px #38bdf8, inset 0 0 16px rgba(56, 189, 248, 0.4);
+      background: #102033;
     }
+
+    .band.drop-target .band-index {
+      background: #38bdf8;
+      color: #041018;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.85);
+    }
+
+    .drag-ghost {
+      position: fixed;
+      z-index: 80;
+      pointer-events: none;
+      transform: translate(-50%, -120%);
+      background: rgba(8, 16, 28, 0.94);
+      border: 1px solid #38bdf8;
+      color: #f8fafc;
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      white-space: nowrap;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      display: none;
+    }
+
+    .drag-ghost.show { display: block; }
 
     .band-index {
       flex: 0 0 var(--band-index-h, 16px);
@@ -551,6 +577,7 @@
   </main>
 
   <div class="toast" id="toast"></div>
+  <div class="drag-ghost" id="dragGhost"></div>
 
   <!-- TASTIERINO NUMERICO -->
   <div class="backdrop" id="keypadBackdrop">
@@ -714,6 +741,7 @@
       const playersList = document.getElementById('playersList');
       const newPlayerInput = document.getElementById('newPlayerInput');
       const addPlayerBtn = document.getElementById('addPlayerBtn');
+      const dragGhost = document.getElementById('dragGhost');
       let dragState = null;
       let suppressBandClick = false;
       const lastSavedLabel = document.getElementById('lastSavedLabel');
@@ -954,6 +982,17 @@
         boardTrack.querySelectorAll('.band.drop-target, .band.dragging').forEach(band => {
           band.classList.remove('drop-target', 'dragging');
         });
+        dragGhost.classList.remove('show');
+        dragGhost.textContent = '';
+      }
+
+      function updateDragGhost(x, y, playerName, columnIndex) {
+        dragGhost.textContent = columnIndex >= 0
+          ? `${playerName} → colonna ${columnIndex + 1}`
+          : playerName;
+        dragGhost.style.left = `${x}px`;
+        dragGhost.style.top = `${y}px`;
+        dragGhost.classList.add('show');
       }
 
       function bindBandDrag(band, playerId, index) {
@@ -984,6 +1023,8 @@
             const target = boardTrack.querySelectorAll('.band')[over];
             if (target) target.classList.add('drop-target');
           }
+          const player = state.players.find(p => p.id === playerId);
+          updateDragGhost(e.clientX, e.clientY, player ? player.name : 'Giocatore', over);
         });
 
         const finishDrag = (e) => {
