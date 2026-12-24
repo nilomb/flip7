@@ -459,6 +459,15 @@
 
     .player-row { display: flex; align-items: center; gap: 6px; }
 
+    .player-num {
+      flex: 0 0 22px;
+      text-align: right;
+      color: #93c5fd;
+      font-size: 0.82rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
     .player-row input {
       flex: 1;
       background: #080d16;
@@ -621,7 +630,7 @@
       <div class="add-player-row">
         <input id="newPlayerInput" type="text" placeholder="Nuovo giocatore..." maxlength="18"
           style="flex:1; background:#080d16; border:1px solid #243552; color:var(--text); border-radius:9px; padding:9px 10px; font-size:0.9rem;" />
-        <button class="primary" id="addPlayerBtn">Aggiungi giocatore 19.</button>
+        <button class="primary" id="addPlayerBtn">Aggiungi giocatore 1.</button>
       </div>
 
       <div class="io-row">
@@ -913,9 +922,13 @@
       }
 
       function updateAddPlayerButton() {
-        const next = Math.min(MAX_PLAYERS, state.players.length + 1);
-        addPlayerBtn.textContent = `Aggiungi giocatore ${next}.`;
-        addPlayerBtn.disabled = state.players.length >= MAX_PLAYERS;
+        if (state.players.length >= MAX_PLAYERS) {
+          addPlayerBtn.textContent = 'Siete 18.';
+          addPlayerBtn.disabled = true;
+          return;
+        }
+        addPlayerBtn.textContent = `Aggiungi giocatore ${state.players.length + 1}.`;
+        addPlayerBtn.disabled = false;
       }
 
       function movePlayerToColumn(fromIndex, toIndex) {
@@ -1323,6 +1336,10 @@
           const row = document.createElement('div');
           row.className = 'player-row';
 
+          const num = document.createElement('div');
+          num.className = 'player-num';
+          num.textContent = String(idx + 1);
+
           const inp = document.createElement('input');
           inp.type = 'text';
           inp.maxLength = 18;
@@ -1347,6 +1364,7 @@
             renderBoard();
           });
 
+          row.appendChild(num);
           row.appendChild(inp);
           row.appendChild(del);
           playersList.appendChild(row);
