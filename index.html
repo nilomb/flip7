@@ -198,9 +198,11 @@
       font-weight: 800;
       font-variant-numeric: tabular-nums;
       line-height: 1;
-      letter-spacing: -0.3px;
+      letter-spacing: -0.4px;
       pointer-events: none;
       user-select: none;
+      overflow: hidden;
+      white-space: nowrap;
     }
 
     .band-header {
@@ -493,9 +495,10 @@
 
     .toast {
       position: fixed;
-      top: 52px;
+      top: auto;
+      bottom: calc(env(safe-area-inset-bottom) + 40px);
       left: 50%;
-      transform: translateX(-50%) translateY(-10px);
+      transform: translateX(-50%) translateY(10px);
       background: rgba(15, 23, 42, 0.96);
       border: 1px solid #334155;
       color: #f8fafc;
@@ -1095,22 +1098,24 @@
         const minLedH = Math.max(56, Math.round(mainH * 0.42));
         let footerH = Math.max(16, Math.min(26, Math.round(minColW + 8)));
         let indexH = Math.max(14, Math.min(20, Math.round(minColW + 4)));
-        let indexSize = Math.max(8, Math.min(12, minColW - 2));
+        let indexSize = Math.max(7, Math.min(12, minColW - 2));
+        const widestIndex = String(state.players.length);
         const applyIndexLayout = () => {
           document.documentElement.style.setProperty('--band-index-h', `${indexH}px`);
           document.documentElement.style.setProperty('--band-index-size', `${indexSize}px`);
         };
         applyIndexLayout();
-        for (let i = 0; i < 12; i++) {
-          const overflowingIndex = bands.some(band => {
+        for (let i = 0; i < 20; i++) {
+          const needed = measureTextWidth(widestIndex, indexSize, 800) + 3;
+          const overflowingIndex = needed > minColW || bands.some(band => {
             const label = band.querySelector('.band-index');
             if (!label) return false;
             const br = band.getBoundingClientRect();
-            const lr = label.getBoundingClientRect();
-            return lr.left < br.left - 0.5 || lr.right > br.right + 0.5 || label.scrollWidth > label.clientWidth + 1;
+            const textW = measureTextWidth(label.textContent, indexSize, 800);
+            return textW > br.width - 2.5;
           });
-          if (!overflowingIndex || indexSize <= 7) break;
-          indexSize = Math.max(7, indexSize - 0.4);
+          if (!overflowingIndex || indexSize <= 6) break;
+          indexSize = Math.max(6, indexSize - 0.3);
           applyIndexLayout();
         }
         const maxHeaderH = Math.max(58, mainH - minLedH - footerH - indexH);
