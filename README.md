@@ -9,6 +9,7 @@ Pagina pubblica: https://nilomb.github.io/flip7/
 Apri `index.html` dal link GitHub Pages. I punteggi restano salvati nel browser (`localStorage`).
 
 - Tocca una colonna per inserire il punteggio del round; il tasto − toglie punti
+- Trascina un giocatore su un'altra colonna per riordinare i posti; i numeri di colonna restano fissi
 - ↩ annulla l'ultima azione, ↪ la ripristina
 - ☀︎ tiene lo schermo acceso
 - 👥 gestisce giocatori (2–18) e backup JSON
