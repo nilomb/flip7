@@ -222,9 +222,10 @@
       font-weight: 900;
       line-height: 1;
       white-space: nowrap;
-      text-shadow: 0 0 2px #05080d, 0 0 4px #05080d, 0 1px 8px rgba(5, 8, 13, 0.9);
+      text-shadow: 0 0 2px #05080d, 0 0 6px #05080d, 0 0 12px #05080d, 0 1px 8px rgba(5, 8, 13, 0.95);
       pointer-events: none;
       user-select: none;
+      z-index: 4;
     }
 
     .band-index {
@@ -246,44 +247,40 @@
       white-space: nowrap;
     }
 
-    .band-header {
-      flex: 0 0 var(--band-header-h, 104px);
-      position: relative;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      background: linear-gradient(180deg, #162134, #0c1320);
-      border-bottom: 1px solid #1d2b42;
-      padding: 0;
-      overflow: hidden;
-    }
-
-    .band-header:active {
-      background: #24385a;
-    }
-
     .band-name {
-      transform: rotate(-90deg);
+      position: absolute;
+      right: 1px;
+      bottom: 3px;
+      writing-mode: sideways-lr;
+      text-orientation: mixed;
       white-space: nowrap;
       font-size: var(--band-name-size, 0.62rem);
-      font-weight: 700;
+      font-weight: 800;
       letter-spacing: 0;
-      line-height: 1;
-      color: #f1f5f9;
-      text-align: center;
+      line-height: 0.96;
+      color: #f8fafc;
+      text-align: right;
       max-width: none;
       overflow: visible;
       text-overflow: clip;
       pointer-events: none;
       flex-shrink: 0;
+      text-shadow: 0 0 2px #05080d, 0 0 5px #05080d, 0 1px 8px rgba(5, 8, 13, 0.92);
+      z-index: 2;
+    }
+
+    @supports not (writing-mode: sideways-lr) {
+      .band-name {
+        writing-mode: horizontal-tb;
+        transform: rotate(-90deg);
+        transform-origin: right bottom;
+      }
     }
 
     .win-badge {
       position: absolute;
       top: 2px;
-      left: 50%;
-      transform: translateX(-50%);
+      left: 2px;
       font-size: 0.45rem;
       background: #f59e0b;
       color: #0b0e14;
@@ -291,6 +288,8 @@
       border-radius: 2px;
       padding: 0 2px;
       line-height: 1.2;
+      z-index: 3;
+      pointer-events: none;
     }
 
     .led-wrap {
@@ -300,6 +299,7 @@
       position: relative;
       background: #06090f;
       cursor: pointer;
+      overflow: hidden;
     }
 
     .led-canvas {
@@ -956,9 +956,24 @@
         const rankEl = ledWrap.querySelector('.band-rank');
         if (!rankEl || !rankMetrics) return;
         const { inkTop, inkBottom } = rankMetrics;
+        const rankH = inkBottom - inkTop;
         // Vicino a 200 sopra la barra non c'è più spazio: il numero si ferma in cima, sui LED accesi.
-        const inkY = Math.max(RANK_GAP, litTop - RANK_GAP - (inkBottom - inkTop));
+        let inkY = Math.max(RANK_GAP, litTop - RANK_GAP - rankH);
         rankEl.style.top = `${inkY - inkTop}px`;
+        const nameEl = ledWrap.querySelector('.band-name');
+        if (!nameEl) return;
+        const wrapRect = ledWrap.getBoundingClientRect();
+        const nameRect = nameEl.getBoundingClientRect();
+        const rankRect = rankEl.getBoundingClientRect();
+        const overlapsName = rankRect.bottom > nameRect.top - RANK_GAP
+          && rankRect.top < nameRect.bottom
+          && rankRect.right > nameRect.left
+          && rankRect.left < nameRect.right;
+        if (!overlapsName) return;
+        const lift = rankRect.bottom - (nameRect.top - RANK_GAP);
+        const minTop = wrapRect.top + RANK_GAP;
+        const nextTop = Math.max(minTop, rankRect.top - lift);
+        rankEl.style.top = `${(parseFloat(rankEl.style.top) || 0) - (rankRect.top - nextTop)}px`;
       }
 
       function scheduleAnimation() {
@@ -1114,19 +1129,26 @@
           colIndex.title = `Colonna ${index + 1}, ordine di seduta`;
           colIndex.setAttribute('aria-label', `Colonna ${index + 1}, ordine di seduta`);
 
-          const header = document.createElement('div');
-          header.className = 'band-header';
-          header.title = `Inserisci o modifica punteggio per ${p.name}. Trascina per cambiare colonna.`;
-          header.innerHTML = `${isWinner ? '<span class="win-badge">WIN</span>' : ''}<div class="band-name"></div>`;
-          header.querySelector('.band-name').textContent = p.name;
-
           const ledWrap = document.createElement('div');
           ledWrap.className = 'led-wrap';
+          ledWrap.title = `Inserisci o modifica punteggio per ${p.name}. Trascina per cambiare colonna.`;
 
           const canvas = document.createElement('canvas');
           canvas.className = 'led-canvas';
           ledWrap.appendChild(canvas);
           canvasRefs.set(p.id, canvas);
+
+          if (isWinner) {
+            const win = document.createElement('span');
+            win.className = 'win-badge';
+            win.textContent = 'WIN';
+            ledWrap.appendChild(win);
+          }
+
+          const nameEl = document.createElement('div');
+          nameEl.className = 'band-name';
+          nameEl.textContent = p.name;
+          ledWrap.appendChild(nameEl);
 
           if (rank !== null) {
             const rankEl = document.createElement('div');
@@ -1141,7 +1163,6 @@
           footer.innerHTML = `<div class="band-score">${total === 0 ? '' : total}</div>`;
 
           band.appendChild(colIndex);
-          band.appendChild(header);
           band.appendChild(ledWrap);
           band.appendChild(footer);
           bindBandDrag(band, p.id, index);
@@ -1164,14 +1185,14 @@
         return measureCtx.measureText(text).width;
       }
 
-      function nameRectFits(nameEl, headerEl, pad) {
-        const hr = headerEl.getBoundingClientRect();
+      function nameRectFits(nameEl, wrapEl, pad) {
+        const wr = wrapEl.getBoundingClientRect();
         const nr = nameEl.getBoundingClientRect();
         return (
-          nr.top >= hr.top + pad &&
-          nr.bottom <= hr.bottom - pad &&
-          nr.left >= hr.left + 0.5 &&
-          nr.right <= hr.right - 0.5
+          nr.top >= wr.top + pad &&
+          nr.bottom <= wr.bottom - pad &&
+          nr.left >= wr.left + 0.5 &&
+          nr.right <= wr.right + 0.5
         );
       }
 
@@ -1249,12 +1270,11 @@
 
         const minColW = Math.min(...bands.map(band => band.getBoundingClientRect().width));
         const longestName = state.players.reduce((best, p) => (
-          String(p.name || '').length > best.length ? String(p.name || '') : best
+          measureTextWidth(String(p.name || ''), 100, 800) > measureTextWidth(best, 100, 800)
+            ? String(p.name || '')
+            : best
         ), 'W');
-        const hasWinner = state.players.some(p => sumRounds(p) >= MAX_LEDS);
-        const badgeReserve = hasWinner ? 11 : 0;
 
-        const minLedH = Math.max(56, Math.round(mainH * 0.42));
         const footerH = fitScores(bands, minColW, mainH);
         let indexH = Math.max(14, Math.min(20, Math.round(minColW + 4)));
         let indexSize = Math.max(7, Math.min(12, minColW - 2));
@@ -1278,56 +1298,57 @@
           applyIndexLayout();
         }
 
-        const maxHeaderH = Math.max(58, mainH - minLedH - footerH - indexH);
+        fitRankNumbers(bands, minColW);
 
-        let nameSize = Math.max(6, Math.min(14, minColW - 2.5));
-        let headerH = Math.min(maxHeaderH, Math.max(72, Math.ceil(measureTextWidth(longestName, nameSize, 700) + 12 + badgeReserve)));
-
-        const applyNameLayout = () => {
-          document.documentElement.style.setProperty('--band-header-h', `${headerH}px`);
-          document.documentElement.style.setProperty('--band-name-size', `${nameSize}px`);
-          bands.forEach(band => {
-            const header = band.querySelector('.band-header');
-            if (header) header.style.paddingTop = hasWinner ? '10px' : '0';
-          });
+        const ledH = Math.min(...bands.map(band => band.querySelector('.led-wrap').clientHeight));
+        const availH = Math.max(20, ledH - 6);
+        const applyNameLayout = (size) => {
+          document.documentElement.style.setProperty('--band-name-size', `${size}px`);
         };
+        const namesFit = () => bands.every(band => {
+          const wrap = band.querySelector('.led-wrap');
+          const name = band.querySelector('.band-name');
+          return wrap && name && nameRectFits(name, wrap, 2);
+        });
 
-        applyNameLayout();
+        let lo = 6;
+        let hi = Math.max(6, minColW - 1.5);
+        const lengthAtHi = measureTextWidth(longestName, hi, 800);
+        if (lengthAtHi > availH) hi = Math.max(6, hi * (availH / lengthAtHi));
 
-        for (let i = 0; i < 48; i++) {
-          const overflowing = bands.filter(band => {
-            const header = band.querySelector('.band-header');
-            const name = band.querySelector('.band-name');
-            return header && name && !nameRectFits(name, header, 2);
-          });
-          if (!overflowing.length) break;
-
-          let lengthClip = false;
-          let widthClip = false;
-          overflowing.forEach(band => {
-            const header = band.querySelector('.band-header');
-            const name = band.querySelector('.band-name');
-            const hr = header.getBoundingClientRect();
-            const nr = name.getBoundingClientRect();
-            if (nr.top < hr.top + 2 || nr.bottom > hr.bottom - 2) lengthClip = true;
-            if (nr.left < hr.left + 0.5 || nr.right > hr.right - 0.5) widthClip = true;
-          });
-
-          if (widthClip && nameSize > 5.5) {
-            nameSize = Math.max(5.5, nameSize - 0.4);
-          } else if (lengthClip && headerH < maxHeaderH) {
-            headerH = Math.min(maxHeaderH, headerH + 3);
-          } else if (lengthClip && nameSize > 5.5) {
-            nameSize = Math.max(5.5, nameSize - 0.4);
-          } else if (widthClip) {
-            nameSize = Math.max(5, nameSize - 0.25);
-          } else {
-            headerH = Math.min(mainH - footerH - indexH - 40, headerH + 3);
+        applyNameLayout(hi);
+        if (!namesFit()) {
+          for (let i = 0; i < 16; i++) {
+            const mid = (lo + hi) / 2;
+            applyNameLayout(mid);
+            if (namesFit()) lo = mid;
+            else hi = mid;
           }
-          applyNameLayout();
+          applyNameLayout(lo);
         }
 
-        fitRankNumbers(bands, minColW);
+        // Il posto in classifica resta sopra il nome: se il nome arriva in cima, si rimpicciolisce.
+        if (rankMetrics && bands.some(band => band.querySelector('.band-rank'))) {
+          const rankSample = bands.map(band => band.querySelector('.band-rank')).find(Boolean);
+          const rankSpace = (rankSample ? rankSample.getBoundingClientRect().height : (rankMetrics.inkBottom - rankMetrics.inkTop)) + RANK_GAP + 2;
+          const rankedNamesHaveRoom = () => bands.every(band => {
+            if (!band.querySelector('.band-rank')) return true;
+            const wrap = band.querySelector('.led-wrap');
+            const name = band.querySelector('.band-name');
+            return name.getBoundingClientRect().top >= wrap.getBoundingClientRect().top + rankSpace;
+          });
+          if (!rankedNamesHaveRoom()) {
+            let rankLo = 6;
+            let rankHi = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--band-name-size')) || 6;
+            for (let i = 0; i < 16; i++) {
+              const mid = (rankLo + rankHi) / 2;
+              applyNameLayout(mid);
+              if (rankedNamesHaveRoom() && namesFit()) rankLo = mid;
+              else rankHi = mid;
+            }
+            applyNameLayout(rankLo);
+          }
+        }
       }
 
       function openKeypad(playerId) {
