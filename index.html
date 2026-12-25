@@ -325,6 +325,8 @@
       font-size: var(--band-score-size, 0.62rem);
       font-weight: 800;
       font-variant-numeric: tabular-nums;
+      letter-spacing: -0.04em;
+      transform: scaleX(var(--band-score-squeeze, 1));
       color: #f8fafc;
       line-height: 1;
       white-space: nowrap;
@@ -1175,21 +1177,42 @@
 
       function fitScores(bands, colW, mainH) {
         const root = document.documentElement.style;
-        const avail = colW - Math.max(2, colW * 0.14);
-        const refSize = 20;
-        const scores = bands.map(band => band.querySelector('.band-score'));
-        scores.forEach(el => { el.style.transform = ''; });
-        root.setProperty('--band-score-size', `${refSize}px`);
-        const emWidths = scores.map(el => el.getBoundingClientRect().width / refSize);
+        const avail = colW - Math.max(2, colW * 0.1);
 
-        // Nelle colonne strette le cifre si stringono fino al 55%, così restano alte e leggibili.
-        const maxSize = Math.max(16, Math.min(34, mainH * 0.05));
-        const size = Math.min(maxSize, avail / (Math.max(...emWidths) * 0.55));
+        // La misura è sempre quella di un punteggio a 3 cifre: così 5, 50 e 195 hanno cifre uguali.
+        const probe = document.createElement('div');
+        probe.className = 'band-score';
+        probe.style.cssText = 'position:absolute; visibility:hidden; transform:none;';
+        document.body.appendChild(probe);
+        const widestAt = (size) => {
+          root.setProperty('--band-score-size', `${size}px`);
+          return Math.max(...['000', ...bands.map(band => band.querySelector('.band-score').textContent)]
+            .map(text => {
+              probe.textContent = text;
+              return probe.getBoundingClientRect().width;
+            }));
+        };
+        // Il font di sistema cambia spaziatura con la dimensione: ricontrollo alla misura trovata.
+        const fitSize = (startSize, squeeze) => {
+          let size = startSize;
+          for (let k = 0; k < 6; k++) {
+            const width = widestAt(size) * squeeze;
+            if (width <= avail) break;
+            size *= avail / width;
+          }
+          return size;
+        };
+        const minReadable = 16;
+        let squeeze = 1;
+        let size = fitSize(Math.max(minReadable, Math.min(34, mainH * 0.05)), squeeze);
+        if (size < minReadable) {
+          // Colonne strette: stesse cifre condensate per tutti i punteggi, per tenerle alte.
+          squeeze = Math.max(0.7, size / minReadable);
+          size = fitSize(minReadable, squeeze);
+        }
+        probe.remove();
         root.setProperty('--band-score-size', `${size}px`);
-        scores.forEach((el, i) => {
-          const squeeze = Math.min(1, avail / (emWidths[i] * size));
-          if (squeeze < 1) el.style.transform = `scaleX(${squeeze})`;
-        });
+        root.setProperty('--band-score-squeeze', squeeze);
 
         const footerH = Math.ceil(size + 8);
         root.setProperty('--band-footer-h', `${footerH}px`);
