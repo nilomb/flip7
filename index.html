@@ -214,7 +214,7 @@
 
     .band-rank {
       position: absolute;
-      top: var(--band-rank-top, 6px);
+      top: 0;
       left: 50%;
       transform: translateX(-50%);
       color: #f8fafc;
@@ -321,14 +321,13 @@
     }
 
     .band-score {
+      flex-shrink: 0;
       font-size: var(--band-score-size, 0.62rem);
       font-weight: 800;
       font-variant-numeric: tabular-nums;
-      letter-spacing: -0.4px;
       color: #f8fafc;
       line-height: 1;
       white-space: nowrap;
-      overflow: visible;
     }
 
     .band.winner .band-score {
@@ -704,6 +703,7 @@
       const MIN_PLAYERS = 2;
       const MAX_LEDS = 200;
       const PODIUM_SIZE = 3;
+      const RANK_GAP = 4;
 
       const DEFAULT_NAMES = [
         'Nicola', 'Maristella', 'Francesco', 'Floriana', 'Marco', 'Luca',
@@ -721,6 +721,7 @@
       const displayedScores = new Map();
       const canvasRefs = new Map();
       let animFrameId = null;
+      let rankMetrics = null;
       const measureCanvas = document.createElement('canvas');
       const measureCtx = measureCanvas.getContext('2d');
       const BOARD_FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif';
@@ -945,6 +946,17 @@
           ctx.fillRect(cx, y, dotW, dotH);
         }
         ctx.shadowBlur = 0;
+
+        placeRankNumber(canvas.parentElement, (h - padY - activeCount * step) / dpr);
+      }
+
+      function placeRankNumber(ledWrap, litTop) {
+        const rankEl = ledWrap.querySelector('.band-rank');
+        if (!rankEl || !rankMetrics) return;
+        const { inkTop, inkBottom } = rankMetrics;
+        // Vicino a 200 sopra la barra non c'è più spazio: il numero si ferma in cima, sui LED accesi.
+        const inkY = Math.max(RANK_GAP, litTop - RANK_GAP - (inkBottom - inkTop));
+        rankEl.style.top = `${inkY - inkTop}px`;
       }
 
       function scheduleAnimation() {
@@ -1161,15 +1173,27 @@
         );
       }
 
-      function scoreFits(scoreEl, footerEl) {
-        const fr = footerEl.getBoundingClientRect();
-        const sr = scoreEl.getBoundingClientRect();
-        return (
-          sr.left >= fr.left + 0.5 &&
-          sr.right <= fr.right - 0.5 &&
-          sr.top >= fr.top &&
-          sr.bottom <= fr.bottom + 0.5
-        );
+      function fitScores(bands, colW, mainH) {
+        const root = document.documentElement.style;
+        const avail = colW - Math.max(2, colW * 0.14);
+        const refSize = 20;
+        const scores = bands.map(band => band.querySelector('.band-score'));
+        scores.forEach(el => { el.style.transform = ''; });
+        root.setProperty('--band-score-size', `${refSize}px`);
+        const emWidths = scores.map(el => el.getBoundingClientRect().width / refSize);
+
+        // Nelle colonne strette le cifre si stringono fino al 55%, così restano alte e leggibili.
+        const maxSize = Math.max(16, Math.min(34, mainH * 0.05));
+        const size = Math.min(maxSize, avail / (Math.max(...emWidths) * 0.55));
+        root.setProperty('--band-score-size', `${size}px`);
+        scores.forEach((el, i) => {
+          const squeeze = Math.min(1, avail / (emWidths[i] * size));
+          if (squeeze < 1) el.style.transform = `scaleX(${squeeze})`;
+        });
+
+        const footerH = Math.ceil(size + 8);
+        root.setProperty('--band-footer-h', `${footerH}px`);
+        return footerH;
       }
 
       function fitRankNumbers(bands, colW) {
@@ -1178,15 +1202,18 @@
         measureCtx.font = `900 ${refSize}px ${BOARD_FONT}`;
         const digits = ['1', '2', '3'].map(d => measureCtx.measureText(d));
         const inkW = Math.max(...digits.map(m => m.actualBoundingBoxLeft + m.actualBoundingBoxRight)) / refSize;
-        const inkH = Math.max(...digits.map(m => m.actualBoundingBoxAscent)) / refSize;
+        const inkAscent = Math.max(...digits.map(m => m.actualBoundingBoxAscent)) / refSize;
+        const inkDescent = Math.max(...digits.map(m => m.actualBoundingBoxDescent)) / refSize;
         const ascent = digits[0].fontBoundingBoxAscent / refSize;
         const descent = digits[0].fontBoundingBoxDescent / refSize;
 
-        const size = Math.min((colW * 0.78) / inkW, (ledH * 0.45) / inkH);
-        // Con line-height 1 la cifra non parte dal bordo del box: compenso lo spazio vuoto sopra.
-        const blankAbove = size * ((1 - ascent - descent) / 2 + ascent - inkH);
+        const size = Math.min((colW * 0.78) / inkW, (ledH * 0.3) / (inkAscent + inkDescent));
+        const baseline = size * (1 + ascent - descent) / 2;
+        rankMetrics = {
+          inkTop: baseline - inkAscent * size,
+          inkBottom: baseline + inkDescent * size
+        };
         document.documentElement.style.setProperty('--band-rank-size', `${size}px`);
-        document.documentElement.style.setProperty('--band-rank-top', `${6 - blankAbove}px`);
       }
 
       function fitBoardLabels() {
@@ -1205,7 +1232,7 @@
         const badgeReserve = hasWinner ? 11 : 0;
 
         const minLedH = Math.max(56, Math.round(mainH * 0.42));
-        let footerH = Math.max(16, Math.min(26, Math.round(minColW + 8)));
+        const footerH = fitScores(bands, minColW, mainH);
         let indexH = Math.max(14, Math.min(20, Math.round(minColW + 4)));
         let indexSize = Math.max(7, Math.min(12, minColW - 2));
         const widestIndex = String(state.players.length);
@@ -1236,7 +1263,6 @@
         const applyNameLayout = () => {
           document.documentElement.style.setProperty('--band-header-h', `${headerH}px`);
           document.documentElement.style.setProperty('--band-name-size', `${nameSize}px`);
-          document.documentElement.style.setProperty('--band-footer-h', `${footerH}px`);
           bands.forEach(band => {
             const header = band.querySelector('.band-header');
             if (header) header.style.paddingTop = hasWinner ? '10px' : '0';
@@ -1276,26 +1302,6 @@
             headerH = Math.min(mainH - footerH - indexH - 40, headerH + 3);
           }
           applyNameLayout();
-        }
-
-        let scoreSize = Math.max(7, Math.min(12, minColW - 1));
-        document.documentElement.style.setProperty('--band-score-size', `${scoreSize}px`);
-        for (let i = 0; i < 24; i++) {
-          const overflowingScore = bands.some(band => {
-            const footer = band.querySelector('.band-footer');
-            const score = band.querySelector('.band-score');
-            return footer && score && !scoreFits(score, footer);
-          });
-          if (!overflowingScore) break;
-          if (scoreSize > 6) {
-            scoreSize = Math.max(6, scoreSize - 0.4);
-            document.documentElement.style.setProperty('--band-score-size', `${scoreSize}px`);
-          } else if (footerH < 32) {
-            footerH += 1;
-            document.documentElement.style.setProperty('--band-footer-h', `${footerH}px`);
-          } else {
-            break;
-          }
         }
 
         fitRankNumbers(bands, minColW);
