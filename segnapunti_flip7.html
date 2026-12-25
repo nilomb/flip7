@@ -212,6 +212,30 @@
 
     .drag-ghost.show { display: block; }
 
+    .band-rank {
+      flex: 0 0 var(--band-rank-h, 22px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #141c10;
+      border-bottom: 1px solid #2a3a1d;
+      color: #fde68a;
+      font-size: var(--band-rank-size, 0.95rem);
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      letter-spacing: -0.6px;
+      pointer-events: none;
+      user-select: none;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    .band-rank.lead {
+      color: #fbbf24;
+      background: #1a220f;
+    }
+
     .band-index {
       flex: 0 0 var(--band-index-h, 16px);
       display: flex;
@@ -757,6 +781,11 @@
         return player.rounds.reduce((a, b) => a + b, 0);
       }
 
+      function competitionRanks(players) {
+        const totals = players.map(sumRounds);
+        return totals.map(score => 1 + totals.filter(other => other > score).length);
+      }
+
       function clampRoundValue(n) {
         const value = Math.round(Number(n) || 0);
         return Math.max(-999, Math.min(999, value));
@@ -1057,18 +1086,30 @@
         boardTrack.innerHTML = '';
         canvasRefs.clear();
 
+        const ranks = competitionRanks(state.players);
+
         state.players.forEach((p, index) => {
           const total = sumRounds(p);
           const isWinner = total >= MAX_LEDS;
+          const rank = ranks[index];
 
           const band = document.createElement('div');
           band.className = 'band' + (isWinner ? ' winner' : '');
           band.dataset.playerId = p.id;
           band.dataset.column = String(index + 1);
+          band.dataset.rank = String(rank);
+
+          const rankEl = document.createElement('div');
+          rankEl.className = 'band-rank' + (rank === 1 ? ' lead' : '');
+          rankEl.textContent = String(rank);
+          rankEl.title = `Posto in classifica: ${rank}`;
+          rankEl.setAttribute('aria-label', `Posto ${rank} in classifica`);
 
           const colIndex = document.createElement('div');
           colIndex.className = 'band-index';
           colIndex.textContent = String(index + 1);
+          colIndex.title = `Colonna ${index + 1}, ordine di seduta`;
+          colIndex.setAttribute('aria-label', `Colonna ${index + 1}, ordine di seduta`);
 
           const header = document.createElement('div');
           header.className = 'band-header';
@@ -1088,6 +1129,7 @@
           footer.className = 'band-footer';
           footer.innerHTML = `<div class="band-score">${total}</div>`;
 
+          band.appendChild(rankEl);
           band.appendChild(colIndex);
           band.appendChild(header);
           band.appendChild(ledWrap);
@@ -1172,7 +1214,37 @@
           indexSize = Math.max(6, indexSize - 0.3);
           applyIndexLayout();
         }
-        const maxHeaderH = Math.max(58, mainH - minLedH - footerH - indexH);
+
+        const ranksNow = competitionRanks(state.players);
+        const widestRank = String(Math.max(1, ...ranksNow));
+        const rankFits = (size) => {
+          const needed = measureTextWidth(widestRank, size, 900) + 2;
+          if (needed > minColW) return false;
+          return bands.every(band => {
+            const label = band.querySelector('.band-rank');
+            if (!label) return true;
+            const br = band.getBoundingClientRect();
+            return measureTextWidth(label.textContent, size, 900) <= br.width - 1.5;
+          });
+        };
+        let rankLo = 6;
+        let rankHi = Math.max(8, minColW * 1.7);
+        for (let i = 0; i < 18; i++) {
+          const mid = (rankLo + rankHi) / 2;
+          if (rankFits(mid)) rankLo = mid;
+          else rankHi = mid;
+        }
+        let rankSize = Math.max(6, rankLo);
+        let rankH = Math.max(15, Math.ceil(rankSize + 6));
+        const maxRankH = Math.max(18, Math.min(92, Math.round(mainH * 0.14)));
+        if (rankH > maxRankH) {
+          rankH = maxRankH;
+          rankSize = Math.max(6, rankH - 6);
+          while (!rankFits(rankSize) && rankSize > 6) rankSize -= 0.25;
+        }
+        document.documentElement.style.setProperty('--band-rank-h', `${rankH}px`);
+        document.documentElement.style.setProperty('--band-rank-size', `${rankSize}px`);
+        const maxHeaderH = Math.max(58, mainH - minLedH - footerH - indexH - rankH);
 
         let nameSize = Math.max(6, Math.min(14, minColW - 2.5));
         let headerH = Math.min(maxHeaderH, Math.max(72, Math.ceil(measureTextWidth(longestName, nameSize, 700) + 12 + badgeReserve)));
@@ -1217,7 +1289,7 @@
           } else if (widthClip) {
             nameSize = Math.max(5, nameSize - 0.25);
           } else {
-            headerH = Math.min(mainH - footerH - indexH - 40, headerH + 3);
+            headerH = Math.min(mainH - footerH - indexH - rankH - 40, headerH + 3);
           }
           applyNameLayout();
         }
