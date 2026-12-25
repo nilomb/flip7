@@ -1138,7 +1138,7 @@
 
           const footer = document.createElement('div');
           footer.className = 'band-footer';
-          footer.innerHTML = `<div class="band-score">${total}</div>`;
+          footer.innerHTML = `<div class="band-score">${total === 0 ? '' : total}</div>`;
 
           band.appendChild(colIndex);
           band.appendChild(header);
