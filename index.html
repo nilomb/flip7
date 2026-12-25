@@ -247,6 +247,15 @@
       white-space: nowrap;
     }
 
+    .band-names {
+      flex: 0 0 var(--band-names-h, 100px);
+      position: relative;
+      background: #0f1623;
+      border-bottom: 1px solid #1d2b42;
+      cursor: pointer;
+      overflow: hidden;
+    }
+
     .band-name {
       position: absolute;
       top: 3px;
@@ -260,20 +269,20 @@
       line-height: 0.96;
       color: #c3cad4;
       pointer-events: none;
-      text-shadow: 0 0 2px #05080d, 0 0 3px #05080d, 0 0 6px #05080d;
-      z-index: 2;
     }
 
     .win-badge {
       position: absolute;
       bottom: 2px;
-      left: 2px;
+      left: 50%;
+      transform: translateX(-50%);
+      letter-spacing: -0.4px;
       font-size: 0.45rem;
       background: #f59e0b;
       color: #0b0e14;
       font-weight: 900;
       border-radius: 2px;
-      padding: 0 2px;
+      padding: 0 1px;
       line-height: 1.2;
       z-index: 3;
       pointer-events: none;
@@ -295,28 +304,21 @@
       display: block;
     }
 
-    .band-footer {
-      flex: 0 0 var(--band-footer-h, 24px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: #0f1623;
-      border-top: 1px solid #1d2b42;
-      cursor: pointer;
-      padding: 0 1px;
-      overflow: hidden;
-    }
-
     .band-score {
-      flex-shrink: 0;
+      position: absolute;
+      top: 0;
+      left: 50%;
       font-size: var(--band-score-size, 0.62rem);
       font-weight: 800;
       font-variant-numeric: tabular-nums;
       letter-spacing: -0.04em;
-      transform: scaleX(var(--band-score-squeeze, 1));
+      transform: translateX(-50%) scaleX(var(--band-score-squeeze, 1));
       color: #f8fafc;
       line-height: 1;
       white-space: nowrap;
+      text-shadow: 0 0 2px #05080d, 0 0 3px #05080d, 0 0 6px #05080d;
+      pointer-events: none;
+      z-index: 4;
     }
 
     .band.winner .band-score {
@@ -693,6 +695,7 @@
       const MAX_LEDS = 200;
       const PODIUM_SIZE = 3;
       const RANK_GAP = 4;
+      const SCORE_GAP = 2;
 
       const DEFAULT_NAMES = [
         'Nicola', 'Maristella', 'Francesco', 'Floriana', 'Marco', 'Luca',
@@ -711,6 +714,7 @@
       const canvasRefs = new Map();
       let animFrameId = null;
       let rankMetrics = null;
+      let scoreMetrics = null;
       const measureCanvas = document.createElement('canvas');
       const measureCtx = measureCanvas.getContext('2d');
       const BOARD_FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif';
@@ -892,7 +896,7 @@
 
       function drawColumnLEDs(playerId, scoreValue) {
         const canvas = canvasRefs.get(playerId);
-        if (!canvas) return;
+        if (!canvas || !rankMetrics || !scoreMetrics) return;
         const rect = canvas.getBoundingClientRect();
         if (rect.width === 0 || rect.height === 0) return;
 
@@ -908,7 +912,9 @@
         ctx.clearRect(0, 0, w, h);
 
         const padY = 2 * dpr;
-        const usableH = Math.max(10, h - padY * 2);
+        // Sopra il LED 200 resta il posto per il numero di posizione, in tutte le colonne: la scala è la stessa.
+        const rankSpace = (rankMetrics.inkBottom - rankMetrics.inkTop + RANK_GAP * 2) * dpr;
+        const usableH = Math.max(10, h - padY - rankSpace);
         const step = usableH / MAX_LEDS;
         const dotH = Math.max(1.2 * dpr, step * 0.65);
         const dotW = Math.max(2 * dpr, w * 0.84);
@@ -936,19 +942,19 @@
         }
         ctx.shadowBlur = 0;
 
-        placeRankNumber(canvas.parentElement, (h - padY - activeCount * step) / dpr);
+        const litTop = h - padY - activeCount * step + (step - dotH) / 2;
+        placeBarNumbers(canvas.parentElement, litTop / dpr, h / dpr);
       }
 
-      function placeRankNumber(ledWrap, litTop) {
+      function placeBarNumbers(ledWrap, litTop, wrapH) {
+        // Con pochi punti la barra è più bassa delle cifre: il punteggio si appoggia in fondo e la posizione gli sta sopra.
+        const scoreH = scoreMetrics.inkBottom - scoreMetrics.inkTop;
+        const scoreY = Math.min(litTop + SCORE_GAP, wrapH - SCORE_GAP - scoreH);
+        ledWrap.querySelector('.band-score').style.top = `${scoreY - scoreMetrics.inkTop}px`;
+
         const rankEl = ledWrap.querySelector('.band-rank');
-        if (!rankEl || !rankMetrics) return;
-        const { inkTop, inkBottom } = rankMetrics;
-        const rankH = inkBottom - inkTop;
-        const nameEl = ledWrap.querySelector('.band-name');
-        const nameBottom = nameEl.offsetTop + nameEl.offsetHeight;
-        // Se la barra arriva al nome, il numero si ferma sotto il nome, sui LED accesi.
-        const inkY = Math.max(nameBottom + RANK_GAP, litTop - RANK_GAP - rankH);
-        rankEl.style.top = `${inkY - inkTop}px`;
+        if (!rankEl) return;
+        rankEl.style.top = `${Math.min(litTop, scoreY) - RANK_GAP - rankMetrics.inkBottom}px`;
       }
 
       function scheduleAnimation() {
@@ -1104,6 +1110,13 @@
           colIndex.title = `Colonna ${index + 1}, ordine di seduta`;
           colIndex.setAttribute('aria-label', `Colonna ${index + 1}, ordine di seduta`);
 
+          const nameStrip = document.createElement('div');
+          nameStrip.className = 'band-names';
+          const nameEl = document.createElement('div');
+          nameEl.className = 'band-name';
+          nameEl.textContent = p.name;
+          nameStrip.appendChild(nameEl);
+
           const ledWrap = document.createElement('div');
           ledWrap.className = 'led-wrap';
           ledWrap.title = `Inserisci o modifica punteggio per ${p.name}. Trascina per cambiare colonna.`;
@@ -1120,11 +1133,6 @@
             ledWrap.appendChild(win);
           }
 
-          const nameEl = document.createElement('div');
-          nameEl.className = 'band-name';
-          nameEl.textContent = p.name;
-          ledWrap.appendChild(nameEl);
-
           if (rank !== null) {
             const rankEl = document.createElement('div');
             rankEl.className = 'band-rank';
@@ -1133,13 +1141,14 @@
             ledWrap.appendChild(rankEl);
           }
 
-          const footer = document.createElement('div');
-          footer.className = 'band-footer';
-          footer.innerHTML = `<div class="band-score">${total === 0 ? '' : total}</div>`;
+          const scoreEl = document.createElement('div');
+          scoreEl.className = 'band-score';
+          scoreEl.textContent = total === 0 ? '' : String(total);
+          ledWrap.appendChild(scoreEl);
 
           band.appendChild(colIndex);
+          band.appendChild(nameStrip);
           band.appendChild(ledWrap);
-          band.appendChild(footer);
           bindBandDrag(band, p.id, index);
           boardTrack.appendChild(band);
 
@@ -1160,15 +1169,17 @@
         return measureCtx.measureText(text).width;
       }
 
-      function nameRectFits(nameEl, wrapEl, pad) {
-        const wr = wrapEl.getBoundingClientRect();
-        const nr = nameEl.getBoundingClientRect();
-        return (
-          nr.top >= wr.top + pad &&
-          nr.bottom <= wr.bottom - pad &&
-          nr.left >= wr.left + 0.5 &&
-          nr.right <= wr.right + 0.5
-        );
+      // Ingombro reale delle cifre, per 1px di font, dentro una riga con line-height 1.
+      function digitInk(digits, weight) {
+        const refSize = 100;
+        measureCtx.font = `${weight} ${refSize}px ${BOARD_FONT}`;
+        const measures = [...digits].map(d => measureCtx.measureText(d));
+        const baseline = (refSize + measures[0].fontBoundingBoxAscent - measures[0].fontBoundingBoxDescent) / 2;
+        return {
+          width: Math.max(...measures.map(m => m.actualBoundingBoxLeft + m.actualBoundingBoxRight)) / refSize,
+          top: (baseline - Math.max(...measures.map(m => m.actualBoundingBoxAscent))) / refSize,
+          bottom: (baseline + Math.max(...measures.map(m => m.actualBoundingBoxDescent))) / refSize
+        };
       }
 
       function fitScores(bands, colW, mainH) {
@@ -1210,29 +1221,32 @@
         root.setProperty('--band-score-size', `${size}px`);
         root.setProperty('--band-score-squeeze', squeeze);
 
-        const footerH = Math.ceil(size + 8);
-        root.setProperty('--band-footer-h', `${footerH}px`);
-        return footerH;
+        const ink = digitInk('0123456789', 800);
+        scoreMetrics = { inkTop: ink.top * size, inkBottom: ink.bottom * size };
       }
 
-      function fitRankNumbers(bands, colW) {
-        const ledH = Math.min(...bands.map(band => band.querySelector('.led-wrap').clientHeight));
-        const refSize = 100;
-        measureCtx.font = `900 ${refSize}px ${BOARD_FONT}`;
-        const digits = ['1', '2', '3'].map(d => measureCtx.measureText(d));
-        const inkW = Math.max(...digits.map(m => m.actualBoundingBoxLeft + m.actualBoundingBoxRight)) / refSize;
-        const inkAscent = Math.max(...digits.map(m => m.actualBoundingBoxAscent)) / refSize;
-        const inkDescent = Math.max(...digits.map(m => m.actualBoundingBoxDescent)) / refSize;
-        const ascent = digits[0].fontBoundingBoxAscent / refSize;
-        const descent = digits[0].fontBoundingBoxDescent / refSize;
-
-        const size = Math.min((colW * 0.78) / inkW, (ledH * 0.3) / (inkAscent + inkDescent));
-        const baseline = size * (1 + ascent - descent) / 2;
-        rankMetrics = {
-          inkTop: baseline - inkAscent * size,
-          inkBottom: baseline + inkDescent * size
-        };
+      function fitRankNumbers(colW, mainH) {
+        const ink = digitInk('123', 900);
+        const size = Math.min((colW * 0.78) / ink.width, (mainH * 0.13) / (ink.bottom - ink.top));
+        rankMetrics = { inkTop: ink.top * size, inkBottom: ink.bottom * size };
         document.documentElement.style.setProperty('--band-rank-size', `${size}px`);
+      }
+
+      // Nomi alti quasi quanto la banda; la fascia è lunga quanto il nome più lungo, ma lascia spazio ai LED.
+      function fitNameStrip(bands, colW, mainH) {
+        const root = document.documentElement.style;
+        const names = bands.map(band => band.querySelector('.band-name'));
+        const pad = 3;
+        const maxLength = mainH * 0.38 - pad * 2;
+        let size = colW - 1.5;
+        let longest = 0;
+        for (let k = 0; k < 6; k++) {
+          root.setProperty('--band-name-size', `${size}px`);
+          longest = Math.max(...names.map(name => name.offsetHeight));
+          if (longest <= maxLength) break;
+          size *= maxLength / (longest + 0.5);
+        }
+        root.setProperty('--band-names-h', `${Math.ceil(longest + pad * 2 + 1)}px`);
       }
 
       function fitBoardLabels() {
@@ -1244,13 +1258,11 @@
         if (mainH <= 0) return;
 
         const minColW = Math.min(...bands.map(band => band.getBoundingClientRect().width));
-        const longestName = state.players.reduce((best, p) => (
-          measureTextWidth(String(p.name || ''), 100, 800) > measureTextWidth(best, 100, 800)
-            ? String(p.name || '')
-            : best
-        ), 'W');
 
-        const footerH = fitScores(bands, minColW, mainH);
+        fitScores(bands, minColW, mainH);
+        fitRankNumbers(minColW, mainH);
+        fitNameStrip(bands, minColW, mainH);
+
         let indexH = Math.max(14, Math.min(20, Math.round(minColW + 4)));
         let indexSize = Math.max(7, Math.min(12, minColW - 2));
         const widestIndex = String(state.players.length);
@@ -1271,37 +1283,6 @@
           if (!overflowingIndex || indexSize <= 6) break;
           indexSize = Math.max(6, indexSize - 0.3);
           applyIndexLayout();
-        }
-
-        fitRankNumbers(bands, minColW);
-
-        const ledH = Math.min(...bands.map(band => band.querySelector('.led-wrap').clientHeight));
-        // Spazio per il posto in classifica sotto il nome, riservato sempre: così i nomi non cambiano misura durante la partita.
-        const rankSpace = rankMetrics.inkBottom - rankMetrics.inkTop + RANK_GAP * 2;
-        const availH = Math.max(20, ledH - 6 - rankSpace);
-        const applyNameLayout = (size) => {
-          document.documentElement.style.setProperty('--band-name-size', `${size}px`);
-        };
-        const namesFit = () => bands.every(band => {
-          const wrap = band.querySelector('.led-wrap');
-          const name = band.querySelector('.band-name');
-          return nameRectFits(name, wrap, 2) && name.offsetHeight <= availH;
-        });
-
-        let lo = 6;
-        let hi = Math.max(6, minColW - 1.5);
-        const lengthAtHi = measureTextWidth(longestName, hi, 800);
-        if (lengthAtHi > availH) hi = Math.max(6, hi * (availH / lengthAtHi));
-
-        applyNameLayout(hi);
-        if (!namesFit()) {
-          for (let i = 0; i < 16; i++) {
-            const mid = (lo + hi) / 2;
-            applyNameLayout(mid);
-            if (namesFit()) lo = mid;
-            else hi = mid;
-          }
-          applyNameLayout(lo);
         }
       }
 
