@@ -249,37 +249,24 @@
 
     .band-name {
       position: absolute;
-      right: 1px;
-      bottom: 3px;
-      writing-mode: sideways-lr;
-      text-orientation: mixed;
+      top: 3px;
+      left: 50%;
+      /* vertical-rl capovolto invece di sideways-lr, che i Safari meno recenti non supportano */
+      writing-mode: vertical-rl;
+      transform: translateX(-50%) rotate(180deg);
       white-space: nowrap;
       font-size: var(--band-name-size, 0.62rem);
       font-weight: 800;
-      letter-spacing: 0;
       line-height: 0.96;
-      color: #f8fafc;
-      text-align: right;
-      max-width: none;
-      overflow: visible;
-      text-overflow: clip;
+      color: #c3cad4;
       pointer-events: none;
-      flex-shrink: 0;
-      text-shadow: 0 0 2px #05080d, 0 0 5px #05080d, 0 1px 8px rgba(5, 8, 13, 0.92);
+      text-shadow: 0 0 2px #05080d, 0 0 3px #05080d, 0 0 6px #05080d;
       z-index: 2;
-    }
-
-    @supports not (writing-mode: sideways-lr) {
-      .band-name {
-        writing-mode: horizontal-tb;
-        transform: rotate(-90deg);
-        transform-origin: right bottom;
-      }
     }
 
     .win-badge {
       position: absolute;
-      top: 2px;
+      bottom: 2px;
       left: 2px;
       font-size: 0.45rem;
       background: #f59e0b;
@@ -957,23 +944,11 @@
         if (!rankEl || !rankMetrics) return;
         const { inkTop, inkBottom } = rankMetrics;
         const rankH = inkBottom - inkTop;
-        // Vicino a 200 sopra la barra non c'è più spazio: il numero si ferma in cima, sui LED accesi.
-        let inkY = Math.max(RANK_GAP, litTop - RANK_GAP - rankH);
-        rankEl.style.top = `${inkY - inkTop}px`;
         const nameEl = ledWrap.querySelector('.band-name');
-        if (!nameEl) return;
-        const wrapRect = ledWrap.getBoundingClientRect();
-        const nameRect = nameEl.getBoundingClientRect();
-        const rankRect = rankEl.getBoundingClientRect();
-        const overlapsName = rankRect.bottom > nameRect.top - RANK_GAP
-          && rankRect.top < nameRect.bottom
-          && rankRect.right > nameRect.left
-          && rankRect.left < nameRect.right;
-        if (!overlapsName) return;
-        const lift = rankRect.bottom - (nameRect.top - RANK_GAP);
-        const minTop = wrapRect.top + RANK_GAP;
-        const nextTop = Math.max(minTop, rankRect.top - lift);
-        rankEl.style.top = `${(parseFloat(rankEl.style.top) || 0) - (rankRect.top - nextTop)}px`;
+        const nameBottom = nameEl.offsetTop + nameEl.offsetHeight;
+        // Se la barra arriva al nome, il numero si ferma sotto il nome, sui LED accesi.
+        const inkY = Math.max(nameBottom + RANK_GAP, litTop - RANK_GAP - rankH);
+        rankEl.style.top = `${inkY - inkTop}px`;
       }
 
       function scheduleAnimation() {
@@ -1301,14 +1276,16 @@
         fitRankNumbers(bands, minColW);
 
         const ledH = Math.min(...bands.map(band => band.querySelector('.led-wrap').clientHeight));
-        const availH = Math.max(20, ledH - 6);
+        // Spazio per il posto in classifica sotto il nome, riservato sempre: così i nomi non cambiano misura durante la partita.
+        const rankSpace = rankMetrics.inkBottom - rankMetrics.inkTop + RANK_GAP * 2;
+        const availH = Math.max(20, ledH - 6 - rankSpace);
         const applyNameLayout = (size) => {
           document.documentElement.style.setProperty('--band-name-size', `${size}px`);
         };
         const namesFit = () => bands.every(band => {
           const wrap = band.querySelector('.led-wrap');
           const name = band.querySelector('.band-name');
-          return wrap && name && nameRectFits(name, wrap, 2);
+          return nameRectFits(name, wrap, 2) && name.offsetHeight <= availH;
         });
 
         let lo = 6;
@@ -1325,29 +1302,6 @@
             else hi = mid;
           }
           applyNameLayout(lo);
-        }
-
-        // Il posto in classifica resta sopra il nome: se il nome arriva in cima, si rimpicciolisce.
-        if (rankMetrics && bands.some(band => band.querySelector('.band-rank'))) {
-          const rankSample = bands.map(band => band.querySelector('.band-rank')).find(Boolean);
-          const rankSpace = (rankSample ? rankSample.getBoundingClientRect().height : (rankMetrics.inkBottom - rankMetrics.inkTop)) + RANK_GAP + 2;
-          const rankedNamesHaveRoom = () => bands.every(band => {
-            if (!band.querySelector('.band-rank')) return true;
-            const wrap = band.querySelector('.led-wrap');
-            const name = band.querySelector('.band-name');
-            return name.getBoundingClientRect().top >= wrap.getBoundingClientRect().top + rankSpace;
-          });
-          if (!rankedNamesHaveRoom()) {
-            let rankLo = 6;
-            let rankHi = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--band-name-size')) || 6;
-            for (let i = 0; i < 16; i++) {
-              const mid = (rankLo + rankHi) / 2;
-              applyNameLayout(mid);
-              if (rankedNamesHaveRoom() && namesFit()) rankLo = mid;
-              else rankHi = mid;
-            }
-            applyNameLayout(rankLo);
-          }
         }
       }
 
