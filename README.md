@@ -17,4 +17,4 @@ Apri `index.html` dal link GitHub Pages. I punteggi restano salvati nel browser 
 - 👥 gestisce giocatori (2–18) e backup JSON
 - ↺ azzera la partita e conserva i nomi
 
-I nomi stanno in una fascia in alto, lunga quanto il nome più lungo; LED, posizione e punteggio restano sotto la fascia, anche a 200. I nomi sono visibili per intero fino a 18 caratteri, anche con 18 giocatori. La fascia occupa al massimo il 38% dell'altezza: con colonne larghe o nomi lunghi i caratteri si rimpiccioliscono quanto serve.
+I nomi stanno in una fascia in alto, lunga quanto il nome più lungo; LED, posizione e punteggio restano sotto la fascia, anche a 200. Chi arriva a 200 vede WIN in cima alla colonna, al posto del suo numero. I nomi sono visibili per intero fino a 18 caratteri, anche con 18 giocatori. La fascia occupa al massimo il 38% dell'altezza: con colonne larghe o nomi lunghi i caratteri si rimpiccioliscono quanto serve.

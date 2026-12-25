@@ -247,6 +247,20 @@
       white-space: nowrap;
     }
 
+    .band-index.win {
+      background: #f59e0b;
+      border-bottom-color: #f59e0b;
+      color: #0b0e14;
+    }
+
+    .win-text {
+      flex: none;
+      font-size: var(--band-win-size, 0.62rem);
+      font-weight: 900;
+      letter-spacing: 0;
+      transform: scaleX(var(--band-win-squeeze, 1));
+    }
+
     .band-names {
       flex: 0 0 var(--band-names-h, 100px);
       position: relative;
@@ -268,23 +282,6 @@
       font-weight: 800;
       line-height: 0.96;
       color: #c3cad4;
-      pointer-events: none;
-    }
-
-    .win-badge {
-      position: absolute;
-      bottom: 2px;
-      left: 50%;
-      transform: translateX(-50%);
-      letter-spacing: -0.4px;
-      font-size: 0.45rem;
-      background: #f59e0b;
-      color: #0b0e14;
-      font-weight: 900;
-      border-radius: 2px;
-      padding: 0 1px;
-      line-height: 1.2;
-      z-index: 3;
       pointer-events: none;
     }
 
@@ -1105,10 +1102,18 @@
           band.dataset.column = String(index + 1);
 
           const colIndex = document.createElement('div');
-          colIndex.className = 'band-index';
-          colIndex.textContent = String(index + 1);
-          colIndex.title = `Colonna ${index + 1}, ordine di seduta`;
-          colIndex.setAttribute('aria-label', `Colonna ${index + 1}, ordine di seduta`);
+          colIndex.className = 'band-index' + (isWinner ? ' win' : '');
+          if (isWinner) {
+            const win = document.createElement('span');
+            win.className = 'win-text';
+            win.textContent = 'WIN';
+            colIndex.appendChild(win);
+          } else {
+            colIndex.textContent = String(index + 1);
+          }
+          const colLabel = `Colonna ${index + 1}, ${isWinner ? 'vincitore' : 'ordine di seduta'}`;
+          colIndex.title = colLabel;
+          colIndex.setAttribute('aria-label', colLabel);
 
           const nameStrip = document.createElement('div');
           nameStrip.className = 'band-names';
@@ -1125,13 +1130,6 @@
           canvas.className = 'led-canvas';
           ledWrap.appendChild(canvas);
           canvasRefs.set(p.id, canvas);
-
-          if (isWinner) {
-            const win = document.createElement('span');
-            win.className = 'win-badge';
-            win.textContent = 'WIN';
-            ledWrap.appendChild(win);
-          }
 
           if (rank !== null) {
             const rankEl = document.createElement('div');
@@ -1249,6 +1247,24 @@
         root.setProperty('--band-names-h', `${Math.ceil(longest + pad * 2 + 1)}px`);
       }
 
+      // WIN ha una misura sua, così i numeri delle altre colonne non si rimpiccioliscono.
+      function fitWinLabel(colW, indexH) {
+        const win = boardTrack.querySelector('.win-text');
+        if (!win) return;
+        const root = document.documentElement.style;
+        const avail = colW - 3;
+        const minSqueeze = 0.75;
+        let size = Math.min(13, indexH - 4);
+        let width = 0;
+        for (let k = 0; k < 6; k++) {
+          root.setProperty('--band-win-size', `${size}px`);
+          width = win.offsetWidth + 0.5;
+          if (width * minSqueeze <= avail) break;
+          size *= avail / (width * minSqueeze);
+        }
+        root.setProperty('--band-win-squeeze', Math.min(1, avail / width));
+      }
+
       function fitBoardLabels() {
         const bands = [...boardTrack.querySelectorAll('.band')];
         if (!bands.length) return;
@@ -1274,7 +1290,7 @@
         for (let i = 0; i < 20; i++) {
           const needed = measureTextWidth(widestIndex, indexSize, 800) + 3;
           const overflowingIndex = needed > minColW || bands.some(band => {
-            const label = band.querySelector('.band-index');
+            const label = band.querySelector('.band-index:not(.win)');
             if (!label) return false;
             const br = band.getBoundingClientRect();
             const textW = measureTextWidth(label.textContent, indexSize, 800);
@@ -1284,6 +1300,7 @@
           indexSize = Math.max(6, indexSize - 0.3);
           applyIndexLayout();
         }
+        fitWinLabel(minColW, indexH);
       }
 
       function openKeypad(playerId) {
