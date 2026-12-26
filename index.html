@@ -581,7 +581,7 @@
       <div class="save-dot" id="saveDot" title="Salvataggio automatico attivo"></div>
     </div>
     <div class="header-actions">
-      <button id="btnRanking" class="warn" title="Riordina le colonne per punteggio" hidden>Classifica</button>
+      <button id="btnRanking" class="warn" title="Mostra le colonne in ordine di punteggio" hidden>Classifica</button>
       <button id="btnUndo" title="Annulla ultima azione" disabled>↩</button>
       <button id="btnRedo" title="Ripristina azione annullata" disabled>↪</button>
       <button id="btnWake" title="Mantieni schermo acceso">☀︎</button>
@@ -723,6 +723,7 @@
         undoStack: [],
         redoStack: [],
         altNames: false,
+        rankingView: false,
         updatedAt: Date.now()
       };
 
@@ -822,7 +823,79 @@
         setTimeout(() => (saveDot.style.transform = 'scale(1)'), 180);
       }
 
+      function hasWinner() {
+        return state.players.some(p => sumRounds(p) >= MAX_LEDS);
+      }
+
+      // A parità di punteggio resta l'ordine del tavolo.
+      function byRanking(players) {
+        return [...players].sort((a, b) => sumRounds(b) - sumRounds(a));
+      }
+
+      // Una versione precedente salvava l'ordine di classifica al posto di quello del tavolo.
+      // Qui si ricostruisce l'ordine del tavolo dalla cronologia, finché contiene il passaggio in classifica.
+      function recoverSeatOrder(data) {
+        const undo = data.undoStack.map(item => JSON.parse(item));
+        const redo = data.redoStack.map(item => JSON.parse(item)).reverse();
+        const history = [...undo, data.players, ...redo];
+        const ids = players => players.map(p => p.id);
+        const content = players => JSON.stringify([...players].sort((a, b) => (a.id < b.id ? -1 : 1)).map(p => [p.id, p.name, p.rounds]));
+        const wasRanked = (prev, next) => prev.some(p => sumRounds(p) >= MAX_LEDS)
+          && ids(prev).join() !== ids(next).join()
+          && ids(byRanking(prev)).join() === ids(next).join()
+          && content(prev) === content(next);
+        const wasMoved = (prev, next) => {
+          const before = ids(prev), after = ids(next);
+          return before.filter(id => after.includes(id)).join() !== after.filter(id => before.includes(id)).join();
+        };
+
+        const fixed = [history[0]];
+        let seats = null;
+        let current = 0;
+        let rankingView = false;
+        for (let i = 1; i < history.length; i++) {
+          if (wasRanked(history[i - 1], history[i])) {
+            // Cambiava solo l'ordine: senza quello sarebbe un undo a vuoto.
+            seats = seats || ids(fixed[fixed.length - 1]);
+          } else {
+            // Uno spostamento fatto a mano dopo la classifica vale come nuovo ordine del tavolo.
+            if (wasMoved(history[i - 1], history[i])) seats = null;
+            const place = p => (seats.includes(p.id) ? seats.indexOf(p.id) : seats.length);
+            fixed.push(seats ? [...history[i]].sort((a, b) => place(a) - place(b)) : history[i]);
+          }
+          if (i === undo.length) {
+            current = fixed.length - 1;
+            rankingView = seats !== null;
+          }
+        }
+        return {
+          players: fixed[current],
+          undoStack: fixed.slice(0, current).map(players => JSON.stringify(players)),
+          redoStack: fixed.slice(current + 1).reverse().map(players => JSON.stringify(players)),
+          rankingView
+        };
+      }
+
+      function withSeatOrder(data) {
+        if (typeof data.rankingView === 'boolean') return data;
+        try {
+          return {
+            ...data,
+            ...recoverSeatOrder({
+              players: data.players,
+              undoStack: Array.isArray(data.undoStack) ? data.undoStack : [],
+              redoStack: Array.isArray(data.redoStack) ? data.redoStack : []
+            })
+          };
+        } catch (err) {
+          console.warn('Cronologia non leggibile, tengo l\'ordine salvato:', err);
+          return data;
+        }
+      }
+
       function saveState() {
+        // Senza nessuno a 200 il pulsante sparisce: si torna da soli all'ordine del tavolo.
+        if (!hasWinner()) state.rankingView = false;
         state.updatedAt = Date.now();
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -837,8 +910,9 @@
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
           if (raw) {
-            const parsed = JSON.parse(raw);
-            if (parsed && Array.isArray(parsed.players) && parsed.players.length >= MIN_PLAYERS) {
+            const saved = JSON.parse(raw);
+            if (saved && Array.isArray(saved.players) && saved.players.length >= MIN_PLAYERS) {
+              const parsed = withSeatOrder(saved);
               state = {
                 players: parsed.players.slice(0, MAX_PLAYERS).map(p => ({
                   id: p.id || uid(),
@@ -848,8 +922,10 @@
                 undoStack: Array.isArray(parsed.undoStack) ? parsed.undoStack.slice(-25) : [],
                 redoStack: Array.isArray(parsed.redoStack) ? parsed.redoStack.slice(-25) : [],
                 altNames: parsed.altNames === true,
+                rankingView: parsed.rankingView === true,
                 updatedAt: parsed.updatedAt || Date.now()
               };
+              if (!hasWinner()) state.rankingView = false;
               return;
             }
           }
@@ -861,6 +937,7 @@
           undoStack: [],
           redoStack: [],
           altNames: false,
+          rankingView: false,
           updatedAt: Date.now()
         };
         saveState();
@@ -1033,18 +1110,18 @@
         showToast(`${player.name} spostato in colonna ${toIndex + 1}`);
       }
 
-      function sortByRanking() {
-        // A parità di punteggio resta l'ordine che c'era al tavolo.
-        const sorted = [...state.players].sort((a, b) => sumRounds(b) - sumRounds(a));
-        if (sorted.every((p, i) => p === state.players[i])) {
-          showToast('Già in ordine di classifica');
-          return;
-        }
-        pushUndoSnapshot();
-        state.players = sorted;
+      // state.players resta sempre in ordine di tavolo: la classifica cambia solo come si vedono le colonne.
+      function toggleRankingView() {
+        state.rankingView = !state.rankingView;
         saveState();
         renderBoard();
-        showToast('Colonne in ordine di classifica');
+        showToast(state.rankingView ? 'Colonne in ordine di classifica' : 'Colonne in ordine di tavolo');
+      }
+
+      function syncRankingButton() {
+        btnRanking.hidden = !hasWinner();
+        btnRanking.textContent = state.rankingView ? 'Tavolo' : 'Classifica';
+        btnRanking.title = state.rankingView ? 'Torna all\'ordine del tavolo' : 'Mostra le colonne in ordine di punteggio';
       }
 
       function columnIndexFromPoint(x, y) {
@@ -1090,8 +1167,13 @@
           const dx = e.clientX - dragState.startX;
           const dy = e.clientY - dragState.startY;
           if (!dragState.dragging && Math.hypot(dx, dy) < 10) return;
+          const firstMove = !dragState.dragging;
           dragState.dragging = true;
           suppressBandClick = true;
+          if (state.rankingView) {
+            if (firstMove) showToast('Per spostare i posti premi Tavolo');
+            return;
+          }
           clearDropTargets();
           band.classList.add('dragging');
           const over = columnIndexFromPoint(e.clientX, e.clientY);
@@ -1112,7 +1194,7 @@
           if (!wasDragging) return;
           suppressBandClick = true;
           const toIndex = columnIndexFromPoint(e.clientX, e.clientY);
-          if (toIndex >= 0) movePlayerToColumn(fromIndex, toIndex);
+          if (toIndex >= 0 && !state.rankingView) movePlayerToColumn(fromIndex, toIndex);
           setTimeout(() => { suppressBandClick = false; }, 0);
         };
 
@@ -1134,9 +1216,11 @@
         canvasRefs.clear();
         boardTrack.classList.toggle('alt-names', state.altNames);
 
-        const ranks = podiumRanks(state.players);
+        const columns = state.rankingView ? byRanking(state.players) : state.players;
+        const ranks = podiumRanks(columns);
 
-        state.players.forEach((p, index) => {
+        columns.forEach((p, index) => {
+          const seat = state.players.indexOf(p) + 1;
           const total = sumRounds(p);
           const isWinner = total >= MAX_LEDS;
           const rank = ranks[index];
@@ -1154,9 +1238,9 @@
             win.textContent = 'WIN';
             colIndex.appendChild(win);
           } else {
-            colIndex.textContent = String(index + 1);
+            colIndex.textContent = String(seat);
           }
-          const colLabel = `Colonna ${index + 1}, ${isWinner ? 'vincitore' : 'ordine di seduta'}`;
+          const colLabel = `Posto ${seat} al tavolo${isWinner ? ', vincitore' : ''}`;
           colIndex.title = colLabel;
           colIndex.setAttribute('aria-label', colLabel);
 
@@ -1169,7 +1253,7 @@
 
           const ledWrap = document.createElement('div');
           ledWrap.className = 'led-wrap';
-          ledWrap.title = `Inserisci o modifica punteggio per ${p.name}. Trascina per cambiare colonna.`;
+          ledWrap.title = `Inserisci o modifica punteggio per ${p.name}.${state.rankingView ? '' : ' Trascina per cambiare colonna.'}`;
 
           const canvas = document.createElement('canvas');
           canvas.className = 'led-canvas';
@@ -1207,7 +1291,7 @@
         });
 
         syncHistoryButtons();
-        btnRanking.hidden = !state.players.some(p => sumRounds(p) >= MAX_LEDS);
+        syncRankingButton();
         requestAnimationFrame(() => {
           fitBoardLabels();
           scheduleAnimation();
@@ -1650,7 +1734,8 @@
               throw new Error('Formato non valido');
             }
             pushUndoSnapshot();
-            state.players = data.players.slice(0, MAX_PLAYERS);
+            state.players = withSeatOrder(data).players.slice(0, MAX_PLAYERS);
+            state.rankingView = false;
             if (typeof data.altNames === 'boolean') state.altNames = data.altNames;
             displayedScores.clear();
             saveState();
@@ -1679,7 +1764,7 @@
         showToast('Partita azzerata');
       });
 
-      btnRanking.addEventListener('click', sortByRanking);
+      btnRanking.addEventListener('click', toggleRankingView);
       btnUndo.addEventListener('click', performGlobalUndo);
       btnRedo.addEventListener('click', performGlobalRedo);
 
