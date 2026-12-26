@@ -115,6 +115,14 @@
     button:active { transform: scale(0.95); }
     button:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
 
+    button[hidden] { display: none; }
+
+    #btnRanking { white-space: nowrap; }
+
+    @media (max-width: 360px) {
+      #btnRanking { padding: 6px 5px; font-size: 0.7rem; }
+    }
+
     button.active-toggle {
       background: rgba(34, 197, 94, 0.16);
       border-color: rgba(34, 197, 94, 0.65);
@@ -178,50 +186,116 @@
       box-shadow: inset 0 0 0 1px #f59e0b, inset 0 0 8px rgba(245, 158, 11, 0.35);
     }
 
-    .band-header {
-      flex: 0 0 104px;
-      position: relative;
+    .band.dragging {
+      opacity: 0.42;
+    }
+
+    .band.drop-target {
+      box-shadow: inset 0 0 0 2px #38bdf8, inset 0 0 16px rgba(56, 189, 248, 0.4);
+      background: #102033;
+    }
+
+    .board-track.alt-names .band:nth-child(even) .band-name {
+      color: #5eead4;
+    }
+
+    .band.drop-target .band-index {
+      background: #38bdf8;
+      color: #041018;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.85);
+    }
+
+    .drag-ghost {
+      position: fixed;
+      z-index: 80;
+      pointer-events: none;
+      transform: translate(-50%, -120%);
+      background: rgba(8, 16, 28, 0.94);
+      border: 1px solid #38bdf8;
+      color: #f8fafc;
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      white-space: nowrap;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      display: none;
+    }
+
+    .drag-ghost.show { display: block; }
+
+    .band-rank,
+    .band-rank-top {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      color: #f8fafc;
+      font-size: var(--band-rank-size, 0.95rem);
+      font-weight: 900;
+      line-height: 1;
+      white-space: nowrap;
+      text-shadow: 0 0 2px #05080d, 0 0 6px #05080d, 0 0 12px #05080d, 0 1px 8px rgba(5, 8, 13, 0.95);
+      pointer-events: none;
+      user-select: none;
+      z-index: 4;
+    }
+
+    .band-index {
+      flex: 0 0 var(--band-index-h, 16px);
       display: flex;
       align-items: center;
       justify-content: center;
-      cursor: pointer;
-      background: linear-gradient(180deg, #162134, #0c1320);
+      background: #101827;
       border-bottom: 1px solid #1d2b42;
-      padding: 0;
+      color: #93c5fd;
+      font-size: var(--band-index-size, 0.62rem);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      letter-spacing: -0.4px;
+      pointer-events: none;
+      user-select: none;
       overflow: hidden;
+      white-space: nowrap;
     }
 
-    .band-header:active {
-      background: #24385a;
+    .band-index.win {
+      background: #f59e0b;
+      border-bottom-color: #f59e0b;
+      color: #0b0e14;
+    }
+
+    .win-text {
+      flex: none;
+      font-size: var(--band-win-size, 0.62rem);
+      font-weight: 900;
+      letter-spacing: 0;
+      transform: scaleX(var(--band-win-squeeze, 1));
+    }
+
+    .band-names {
+      flex: 0 0 var(--band-names-h, 100px);
+      position: relative;
+      background: #0f1623;
+      border-bottom: 1px solid #1d2b42;
+      cursor: pointer;
+      overflow: hidden;
     }
 
     .band-name {
-      transform: rotate(-90deg);
-      white-space: nowrap;
-      font-size: 0.62rem;
-      font-weight: 700;
-      letter-spacing: -0.3px;
-      line-height: 1;
-      color: #f1f5f9;
-      text-align: center;
-      max-width: 98px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      pointer-events: none;
-    }
-
-    .win-badge {
       position: absolute;
-      top: 2px;
+      top: 3px;
       left: 50%;
-      transform: translateX(-50%);
-      font-size: 0.45rem;
-      background: #f59e0b;
-      color: #0b0e14;
-      font-weight: 900;
-      border-radius: 2px;
-      padding: 0 2px;
-      line-height: 1.2;
+      /* vertical-rl capovolto invece di sideways-lr, che i Safari meno recenti non supportano */
+      writing-mode: vertical-rl;
+      transform: translateX(-50%) rotate(180deg);
+      white-space: nowrap;
+      font-size: var(--band-name-size, 0.62rem);
+      font-weight: 800;
+      line-height: 0.96;
+      color: #c3cad4;
+      pointer-events: none;
     }
 
     .led-wrap {
@@ -231,6 +305,7 @@
       position: relative;
       background: #06090f;
       cursor: pointer;
+      overflow: hidden;
     }
 
     .led-canvas {
@@ -239,25 +314,21 @@
       display: block;
     }
 
-    .band-footer {
-      flex: 0 0 24px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: #0f1623;
-      border-top: 1px solid #1d2b42;
-      cursor: pointer;
-      padding: 0;
-      overflow: hidden;
-    }
-
     .band-score {
-      font-size: 0.62rem;
+      position: absolute;
+      top: 0;
+      left: 50%;
+      font-size: var(--band-score-size, 0.62rem);
       font-weight: 800;
       font-variant-numeric: tabular-nums;
-      letter-spacing: -0.5px;
+      letter-spacing: -0.04em;
+      transform: translateX(-50%) scaleX(var(--band-score-squeeze, 1));
       color: #f8fafc;
       line-height: 1;
+      white-space: nowrap;
+      text-shadow: 0 0 2px #05080d, 0 0 3px #05080d, 0 0 6px #05080d;
+      pointer-events: none;
+      z-index: 4;
     }
 
     .band.winner .band-score {
@@ -294,6 +365,7 @@
       box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
       animation: sheetIn 0.16s ease-out;
       max-height: 92dvh;
+      overflow-y: auto;
       display: flex;
       flex-direction: column;
       gap: 12px;
@@ -389,8 +461,12 @@
 
     .kp-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       gap: 8px;
+    }
+
+    .kp-key.wide {
+      grid-column: span 4;
     }
 
     .kp-key {
@@ -420,10 +496,20 @@
       flex-direction: column;
       gap: 6px;
       max-height: 36dvh;
+      min-height: 96px;
       padding-right: 2px;
     }
 
     .player-row { display: flex; align-items: center; gap: 6px; }
+
+    .player-num {
+      flex: 0 0 22px;
+      text-align: right;
+      color: #93c5fd;
+      font-size: 0.82rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
 
     .player-row input {
       flex: 1;
@@ -438,6 +524,18 @@
     .presets-row { display: flex; gap: 6px; flex-wrap: wrap; }
     .presets-row button { flex: 1; min-width: 72px; }
 
+    .add-player-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    #addPlayerBtn {
+      width: 100%;
+      min-height: 40px;
+      white-space: nowrap;
+    }
+
     .io-row {
       display: flex;
       gap: 6px;
@@ -449,9 +547,10 @@
 
     .toast {
       position: fixed;
-      top: 52px;
+      top: auto;
+      bottom: calc(env(safe-area-inset-bottom) + 40px);
       left: 50%;
-      transform: translateX(-50%) translateY(-10px);
+      transform: translateX(-50%) translateY(10px);
       background: rgba(15, 23, 42, 0.96);
       border: 1px solid #334155;
       color: #f8fafc;
@@ -482,7 +581,9 @@
       <div class="save-dot" id="saveDot" title="Salvataggio automatico attivo"></div>
     </div>
     <div class="header-actions">
+      <button id="btnRanking" class="warn" title="Mostra le colonne in ordine di punteggio" hidden>Classifica</button>
       <button id="btnUndo" title="Annulla ultima azione" disabled>↩</button>
+      <button id="btnRedo" title="Ripristina azione annullata" disabled>↪</button>
       <button id="btnWake" title="Mantieni schermo acceso">☀︎</button>
       <button id="btnPlayers" title="Gestisci giocatori e backup">👥</button>
       <button id="btnReset" class="danger" title="Nuova partita">↺</button>
@@ -494,6 +595,7 @@
   </main>
 
   <div class="toast" id="toast"></div>
+  <div class="drag-ghost" id="dragGhost"></div>
 
   <!-- TASTIERINO NUMERICO -->
   <div class="backdrop" id="keypadBackdrop">
@@ -532,15 +634,16 @@
         <button class="kp-key" data-key="1">1</button>
         <button class="kp-key" data-key="2">2</button>
         <button class="kp-key" data-key="3">3</button>
+        <button class="kp-key" data-key="-">−</button>
         <button class="kp-key" data-key="4">4</button>
         <button class="kp-key" data-key="5">5</button>
         <button class="kp-key" data-key="6">6</button>
+        <button class="kp-key warn" data-key="C">C</button>
         <button class="kp-key" data-key="7">7</button>
         <button class="kp-key" data-key="8">8</button>
         <button class="kp-key" data-key="9">9</button>
-        <button class="kp-key warn" data-key="C">C</button>
-        <button class="kp-key" data-key="0">0</button>
         <button class="kp-key" data-key="BS">⌫</button>
+        <button class="kp-key wide" data-key="0">0</button>
       </div>
 
       <div class="kp-footer">
@@ -569,11 +672,13 @@
 
       <div class="players-list" id="playersList"></div>
 
-      <div style="display:flex; gap:6px;">
+      <div class="add-player-row">
         <input id="newPlayerInput" type="text" placeholder="Nuovo giocatore..." maxlength="18"
           style="flex:1; background:#080d16; border:1px solid #243552; color:var(--text); border-radius:9px; padding:9px 10px; font-size:0.9rem;" />
-        <button class="primary" id="addPlayerBtn">+ Aggiungi</button>
+        <button class="primary" id="addPlayerBtn">Aggiungi giocatore 1.</button>
       </div>
+
+      <button id="altNamesBtn" aria-pressed="false">Nomi a colori alternati: no</button>
 
       <div class="io-row">
         <button id="exportBtn">↓ Esporta JSON</button>
@@ -603,22 +708,33 @@
       const MAX_PLAYERS = 18;
       const MIN_PLAYERS = 2;
       const MAX_LEDS = 200;
+      const PODIUM_SIZE = 4;
+      const RANK_GAP = 4;
+      const SCORE_GAP = 2;
 
       const DEFAULT_NAMES = [
-        'Nicola', 'Alba', 'Francesco', 'Mario', 'Marco', 'Giulia',
-        'Luca', 'Sara', 'Paolo', 'Elena', 'Matteo', 'Chiara',
-        'Davide', 'Anna', 'Simone', 'Laura', 'Andrea', 'Marta'
+        'Nicola', 'Maristella', 'Francesco', 'Floriana', 'Marco', 'Luca',
+        'Michele T.', 'Nina', 'Michele L.', 'Anna', 'Rocco L.', 'Noemi',
+        'Sandro', 'Stella', 'Rocco N.', 'Flavia', 'Giovanni', 'Florinda'
       ];
 
       let state = {
         players: [],
         undoStack: [],
+        redoStack: [],
+        altNames: false,
+        rankingView: false,
         updatedAt: Date.now()
       };
 
       const displayedScores = new Map();
       const canvasRefs = new Map();
       let animFrameId = null;
+      let rankMetrics = null;
+      let scoreMetrics = null;
+      const measureCanvas = document.createElement('canvas');
+      const measureCtx = measureCanvas.getContext('2d');
+      const BOARD_FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif';
 
       let activePlayerId = null;
       let keypadInput = '';
@@ -628,7 +744,9 @@
       let wakeEnabled = false;
 
       const boardTrack = document.getElementById('boardTrack');
+      const btnRanking = document.getElementById('btnRanking');
       const btnUndo = document.getElementById('btnUndo');
+      const btnRedo = document.getElementById('btnRedo');
       const btnWake = document.getElementById('btnWake');
       const btnPlayers = document.getElementById('btnPlayers');
       const btnReset = document.getElementById('btnReset');
@@ -650,6 +768,11 @@
       const playersBackdrop = document.getElementById('playersBackdrop');
       const playersList = document.getElementById('playersList');
       const newPlayerInput = document.getElementById('newPlayerInput');
+      const addPlayerBtn = document.getElementById('addPlayerBtn');
+      const altNamesBtn = document.getElementById('altNamesBtn');
+      const dragGhost = document.getElementById('dragGhost');
+      let dragState = null;
+      let suppressBandClick = false;
       const lastSavedLabel = document.getElementById('lastSavedLabel');
       const importFile = document.getElementById('importFile');
 
@@ -661,6 +784,31 @@
 
       function sumRounds(player) {
         return player.rounds.reduce((a, b) => a + b, 0);
+      }
+
+      // Parità = stesso posto e il successivo non salta (1, 1, 2). null = nessun numero da mostrare.
+      function podiumRanks(players) {
+        const totals = players.map(sumRounds);
+        const distinct = [...new Set(totals)].sort((a, b) => b - a);
+        return totals.map(score => {
+          const rank = 1 + distinct.indexOf(score);
+          return score > 0 && rank <= PODIUM_SIZE ? rank : null;
+        });
+      }
+
+      function clampRoundValue(n) {
+        const value = Math.round(Number(n) || 0);
+        return Math.max(-999, Math.min(999, value));
+      }
+
+      function parseKeypadValue(input) {
+        if (input === '' || input === '-') return 0;
+        const value = parseInt(input, 10);
+        return Number.isFinite(value) ? clampRoundValue(value) : 0;
+      }
+
+      function keypadDigitCount(input) {
+        return input.replace('-', '').length;
       }
 
       function showToast(msg) {
@@ -675,7 +823,79 @@
         setTimeout(() => (saveDot.style.transform = 'scale(1)'), 180);
       }
 
+      function hasWinner() {
+        return state.players.some(p => sumRounds(p) >= MAX_LEDS);
+      }
+
+      // A parità di punteggio resta l'ordine del tavolo.
+      function byRanking(players) {
+        return [...players].sort((a, b) => sumRounds(b) - sumRounds(a));
+      }
+
+      // Una versione precedente salvava l'ordine di classifica al posto di quello del tavolo.
+      // Qui si ricostruisce l'ordine del tavolo dalla cronologia, finché contiene il passaggio in classifica.
+      function recoverSeatOrder(data) {
+        const undo = data.undoStack.map(item => JSON.parse(item));
+        const redo = data.redoStack.map(item => JSON.parse(item)).reverse();
+        const history = [...undo, data.players, ...redo];
+        const ids = players => players.map(p => p.id);
+        const content = players => JSON.stringify([...players].sort((a, b) => (a.id < b.id ? -1 : 1)).map(p => [p.id, p.name, p.rounds]));
+        const wasRanked = (prev, next) => prev.some(p => sumRounds(p) >= MAX_LEDS)
+          && ids(prev).join() !== ids(next).join()
+          && ids(byRanking(prev)).join() === ids(next).join()
+          && content(prev) === content(next);
+        const wasMoved = (prev, next) => {
+          const before = ids(prev), after = ids(next);
+          return before.filter(id => after.includes(id)).join() !== after.filter(id => before.includes(id)).join();
+        };
+
+        const fixed = [history[0]];
+        let seats = null;
+        let current = 0;
+        let rankingView = false;
+        for (let i = 1; i < history.length; i++) {
+          if (wasRanked(history[i - 1], history[i])) {
+            // Cambiava solo l'ordine: senza quello sarebbe un undo a vuoto.
+            seats = seats || ids(fixed[fixed.length - 1]);
+          } else {
+            // Uno spostamento fatto a mano dopo la classifica vale come nuovo ordine del tavolo.
+            if (wasMoved(history[i - 1], history[i])) seats = null;
+            const place = p => (seats.includes(p.id) ? seats.indexOf(p.id) : seats.length);
+            fixed.push(seats ? [...history[i]].sort((a, b) => place(a) - place(b)) : history[i]);
+          }
+          if (i === undo.length) {
+            current = fixed.length - 1;
+            rankingView = seats !== null;
+          }
+        }
+        return {
+          players: fixed[current],
+          undoStack: fixed.slice(0, current).map(players => JSON.stringify(players)),
+          redoStack: fixed.slice(current + 1).reverse().map(players => JSON.stringify(players)),
+          rankingView
+        };
+      }
+
+      function withSeatOrder(data) {
+        if (typeof data.rankingView === 'boolean') return data;
+        try {
+          return {
+            ...data,
+            ...recoverSeatOrder({
+              players: data.players,
+              undoStack: Array.isArray(data.undoStack) ? data.undoStack : [],
+              redoStack: Array.isArray(data.redoStack) ? data.redoStack : []
+            })
+          };
+        } catch (err) {
+          console.warn('Cronologia non leggibile, tengo l\'ordine salvato:', err);
+          return data;
+        }
+      }
+
       function saveState() {
+        // Senza nessuno a 200 il pulsante sparisce: si torna da soli all'ordine del tavolo.
+        if (!hasWinner()) state.rankingView = false;
         state.updatedAt = Date.now();
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -690,17 +910,22 @@
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
           if (raw) {
-            const parsed = JSON.parse(raw);
-            if (parsed && Array.isArray(parsed.players) && parsed.players.length >= MIN_PLAYERS) {
+            const saved = JSON.parse(raw);
+            if (saved && Array.isArray(saved.players) && saved.players.length >= MIN_PLAYERS) {
+              const parsed = withSeatOrder(saved);
               state = {
                 players: parsed.players.slice(0, MAX_PLAYERS).map(p => ({
                   id: p.id || uid(),
                   name: String(p.name || 'Giocatore').slice(0, 18),
-                  rounds: Array.isArray(p.rounds) ? p.rounds.map(n => Math.max(0, Number(n) || 0)) : []
+                  rounds: Array.isArray(p.rounds) ? p.rounds.map(n => clampRoundValue(n)) : []
                 })),
                 undoStack: Array.isArray(parsed.undoStack) ? parsed.undoStack.slice(-25) : [],
+                redoStack: Array.isArray(parsed.redoStack) ? parsed.redoStack.slice(-25) : [],
+                altNames: parsed.altNames === true,
+                rankingView: parsed.rankingView === true,
                 updatedAt: parsed.updatedAt || Date.now()
               };
+              if (!hasWinner()) state.rankingView = false;
               return;
             }
           }
@@ -710,6 +935,9 @@
         state = {
           players: DEFAULT_NAMES.slice(0, 18).map(name => ({ id: uid(), name, rounds: [] })),
           undoStack: [],
+          redoStack: [],
+          altNames: false,
+          rankingView: false,
           updatedAt: Date.now()
         };
         saveState();
@@ -720,19 +948,40 @@
         lastSavedLabel.textContent = 'Ultimo salvataggio: ' + d.toLocaleTimeString('it-IT');
       }
 
+      function syncHistoryButtons() {
+        btnUndo.disabled = state.undoStack.length === 0;
+        btnRedo.disabled = !state.redoStack || state.redoStack.length === 0;
+      }
+
       function pushUndoSnapshot() {
+        if (!Array.isArray(state.redoStack)) state.redoStack = [];
         state.undoStack.push(JSON.stringify(state.players));
         if (state.undoStack.length > 25) state.undoStack.shift();
-        btnUndo.disabled = state.undoStack.length === 0;
+        state.redoStack = [];
+        syncHistoryButtons();
       }
 
       function performGlobalUndo() {
         if (!state.undoStack.length) return;
+        if (!Array.isArray(state.redoStack)) state.redoStack = [];
+        state.redoStack.push(JSON.stringify(state.players));
+        if (state.redoStack.length > 25) state.redoStack.shift();
         state.players = JSON.parse(state.undoStack.pop());
-        btnUndo.disabled = state.undoStack.length === 0;
+        syncHistoryButtons();
         saveState();
         renderBoard();
         showToast('Ultima azione annullata');
+      }
+
+      function performGlobalRedo() {
+        if (!state.redoStack || !state.redoStack.length) return;
+        state.undoStack.push(JSON.stringify(state.players));
+        if (state.undoStack.length > 25) state.undoStack.shift();
+        state.players = JSON.parse(state.redoStack.pop());
+        syncHistoryButtons();
+        saveState();
+        renderBoard();
+        showToast('Azione ripristinata');
       }
 
       function ledColorForIndex(i) {
@@ -745,7 +994,7 @@
 
       function drawColumnLEDs(playerId, scoreValue) {
         const canvas = canvasRefs.get(playerId);
-        if (!canvas) return;
+        if (!canvas || !rankMetrics || !scoreMetrics) return;
         const rect = canvas.getBoundingClientRect();
         if (rect.width === 0 || rect.height === 0) return;
 
@@ -761,7 +1010,9 @@
         ctx.clearRect(0, 0, w, h);
 
         const padY = 2 * dpr;
-        const usableH = Math.max(10, h - padY * 2);
+        // Sopra il LED 200 resta il posto per il numero di posizione, in tutte le colonne: la scala è la stessa.
+        const rankSpace = (rankMetrics.inkBottom - rankMetrics.inkTop + RANK_GAP * 2) * dpr;
+        const usableH = Math.max(10, h - padY - rankSpace);
         const step = usableH / MAX_LEDS;
         const dotH = Math.max(1.2 * dpr, step * 0.65);
         const dotW = Math.max(2 * dpr, w * 0.84);
@@ -788,6 +1039,26 @@
           ctx.fillRect(cx, y, dotW, dotH);
         }
         ctx.shadowBlur = 0;
+
+        const litTop = h - padY - activeCount * step + (step - dotH) / 2;
+        placeBarNumbers(canvas.parentElement, litTop / dpr, h / dpr);
+      }
+
+      function placeBarNumbers(ledWrap, litTop, wrapH) {
+        // Con pochi punti la barra è più bassa delle cifre: il punteggio si appoggia in fondo e la posizione gli sta sopra.
+        const scoreH = scoreMetrics.inkBottom - scoreMetrics.inkTop;
+        const scoreY = Math.min(litTop + SCORE_GAP, wrapH - SCORE_GAP - scoreH);
+        ledWrap.querySelector('.band-score').style.top = `${scoreY - scoreMetrics.inkTop}px`;
+
+        const rankEl = ledWrap.querySelector('.band-rank');
+        if (!rankEl) return;
+        const rankY = Math.min(litTop, scoreY) - RANK_GAP - rankMetrics.inkBottom;
+        const topY = RANK_GAP - rankMetrics.inkTop;
+        rankEl.style.top = `${rankY}px`;
+        ledWrap.querySelector('.band-rank-top').style.top = `${topY}px`;
+        // Quando i due numeri si toccano resta solo quello in alto.
+        const touching = rankY + rankMetrics.inkTop <= topY + rankMetrics.inkBottom;
+        rankEl.style.visibility = touching ? 'hidden' : '';
       }
 
       function scheduleAnimation() {
@@ -817,41 +1088,201 @@
         animFrameId = requestAnimationFrame(tick);
       }
 
+      function updateAddPlayerButton() {
+        if (state.players.length >= MAX_PLAYERS) {
+          addPlayerBtn.textContent = 'Siete 18.';
+          addPlayerBtn.disabled = true;
+          return;
+        }
+        addPlayerBtn.textContent = `Aggiungi giocatore ${state.players.length + 1}.`;
+        addPlayerBtn.disabled = false;
+      }
+
+      function movePlayerToColumn(fromIndex, toIndex) {
+        if (fromIndex === toIndex) return;
+        if (fromIndex < 0 || toIndex < 0) return;
+        if (fromIndex >= state.players.length || toIndex >= state.players.length) return;
+        pushUndoSnapshot();
+        const [player] = state.players.splice(fromIndex, 1);
+        state.players.splice(toIndex, 0, player);
+        saveState();
+        renderBoard();
+        showToast(`${player.name} spostato in colonna ${toIndex + 1}`);
+      }
+
+      // state.players resta sempre in ordine di tavolo: la classifica cambia solo come si vedono le colonne.
+      function toggleRankingView() {
+        state.rankingView = !state.rankingView;
+        saveState();
+        renderBoard();
+        showToast(state.rankingView ? 'Colonne in ordine di classifica' : 'Colonne in ordine di tavolo');
+      }
+
+      function syncRankingButton() {
+        btnRanking.hidden = !hasWinner();
+        btnRanking.textContent = state.rankingView ? 'Tavolo' : 'Classifica';
+        btnRanking.title = state.rankingView ? 'Torna all\'ordine del tavolo' : 'Mostra le colonne in ordine di punteggio';
+      }
+
+      function columnIndexFromPoint(x, y) {
+        const el = document.elementFromPoint(x, y);
+        const band = el && el.closest ? el.closest('.band') : null;
+        if (!band || !boardTrack.contains(band)) return -1;
+        return [...boardTrack.querySelectorAll('.band')].indexOf(band);
+      }
+
+      function clearDropTargets() {
+        boardTrack.querySelectorAll('.band.drop-target, .band.dragging').forEach(band => {
+          band.classList.remove('drop-target', 'dragging');
+        });
+        dragGhost.classList.remove('show');
+        dragGhost.textContent = '';
+      }
+
+      function updateDragGhost(x, y, playerName, columnIndex) {
+        dragGhost.textContent = columnIndex >= 0
+          ? `${playerName} → colonna ${columnIndex + 1}`
+          : playerName;
+        dragGhost.style.left = `${x}px`;
+        dragGhost.style.top = `${y}px`;
+        dragGhost.classList.add('show');
+      }
+
+      function bindBandDrag(band, playerId, index) {
+        band.addEventListener('pointerdown', (e) => {
+          if (e.button != null && e.button !== 0) return;
+          dragState = {
+            pointerId: e.pointerId,
+            playerId,
+            fromIndex: index,
+            startX: e.clientX,
+            startY: e.clientY,
+            dragging: false
+          };
+          band.setPointerCapture?.(e.pointerId);
+        });
+
+        band.addEventListener('pointermove', (e) => {
+          if (!dragState || dragState.pointerId !== e.pointerId) return;
+          const dx = e.clientX - dragState.startX;
+          const dy = e.clientY - dragState.startY;
+          if (!dragState.dragging && Math.hypot(dx, dy) < 10) return;
+          const firstMove = !dragState.dragging;
+          dragState.dragging = true;
+          suppressBandClick = true;
+          if (state.rankingView) {
+            if (firstMove) showToast('Per spostare i posti premi Tavolo');
+            return;
+          }
+          clearDropTargets();
+          band.classList.add('dragging');
+          const over = columnIndexFromPoint(e.clientX, e.clientY);
+          if (over >= 0) {
+            const target = boardTrack.querySelectorAll('.band')[over];
+            if (target) target.classList.add('drop-target');
+          }
+          const player = state.players.find(p => p.id === playerId);
+          updateDragGhost(e.clientX, e.clientY, player ? player.name : 'Giocatore', over);
+        });
+
+        const finishDrag = (e) => {
+          if (!dragState || dragState.pointerId !== e.pointerId) return;
+          const wasDragging = dragState.dragging;
+          const fromIndex = dragState.fromIndex;
+          dragState = null;
+          clearDropTargets();
+          if (!wasDragging) return;
+          suppressBandClick = true;
+          const toIndex = columnIndexFromPoint(e.clientX, e.clientY);
+          if (toIndex >= 0 && !state.rankingView) movePlayerToColumn(fromIndex, toIndex);
+          setTimeout(() => { suppressBandClick = false; }, 0);
+        };
+
+        band.addEventListener('pointerup', finishDrag);
+        band.addEventListener('pointercancel', (e) => {
+          if (!dragState || dragState.pointerId !== e.pointerId) return;
+          dragState = null;
+          clearDropTargets();
+          suppressBandClick = false;
+        });
+        band.addEventListener('click', () => {
+          if (suppressBandClick) return;
+          openKeypad(playerId);
+        });
+      }
+
       function renderBoard() {
         boardTrack.innerHTML = '';
         canvasRefs.clear();
+        boardTrack.classList.toggle('alt-names', state.altNames);
 
-        state.players.forEach(p => {
+        const columns = state.rankingView ? byRanking(state.players) : state.players;
+        const ranks = podiumRanks(columns);
+
+        columns.forEach((p, index) => {
+          const seat = state.players.indexOf(p) + 1;
           const total = sumRounds(p);
           const isWinner = total >= MAX_LEDS;
+          const rank = ranks[index];
 
           const band = document.createElement('div');
           band.className = 'band' + (isWinner ? ' winner' : '');
+          band.dataset.playerId = p.id;
+          band.dataset.column = String(index + 1);
 
-          const header = document.createElement('div');
-          header.className = 'band-header';
-          header.title = `Inserisci o modifica punteggio per ${p.name}`;
-          header.innerHTML = `${isWinner ? '<span class="win-badge">WIN</span>' : ''}<div class="band-name"></div>`;
-          header.querySelector('.band-name').textContent = p.name;
-          header.addEventListener('click', () => openKeypad(p.id));
+          const colIndex = document.createElement('div');
+          colIndex.className = 'band-index' + (isWinner ? ' win' : '');
+          if (isWinner) {
+            const win = document.createElement('span');
+            win.className = 'win-text';
+            win.textContent = 'WIN';
+            colIndex.appendChild(win);
+          } else {
+            colIndex.textContent = String(seat);
+          }
+          const colLabel = `Posto ${seat} al tavolo${isWinner ? ', vincitore' : ''}`;
+          colIndex.title = colLabel;
+          colIndex.setAttribute('aria-label', colLabel);
+
+          const nameStrip = document.createElement('div');
+          nameStrip.className = 'band-names';
+          const nameEl = document.createElement('div');
+          nameEl.className = 'band-name';
+          nameEl.textContent = p.name;
+          nameStrip.appendChild(nameEl);
 
           const ledWrap = document.createElement('div');
           ledWrap.className = 'led-wrap';
-          ledWrap.addEventListener('click', () => openKeypad(p.id));
+          ledWrap.title = `Inserisci o modifica punteggio per ${p.name}.${state.rankingView ? '' : ' Trascina per cambiare colonna.'}`;
 
           const canvas = document.createElement('canvas');
           canvas.className = 'led-canvas';
           ledWrap.appendChild(canvas);
           canvasRefs.set(p.id, canvas);
 
-          const footer = document.createElement('div');
-          footer.className = 'band-footer';
-          footer.addEventListener('click', () => openKeypad(p.id));
-          footer.innerHTML = `<div class="band-score">${total}</div>`;
+          if (rank !== null) {
+            const rankEl = document.createElement('div');
+            rankEl.className = 'band-rank';
+            rankEl.textContent = String(rank);
+            rankEl.setAttribute('aria-hidden', 'true');
+            ledWrap.appendChild(rankEl);
 
-          band.appendChild(header);
+            const rankTopEl = document.createElement('div');
+            rankTopEl.className = 'band-rank-top';
+            rankTopEl.textContent = String(rank);
+            rankTopEl.setAttribute('aria-label', `Posto ${rank} in classifica`);
+            ledWrap.appendChild(rankTopEl);
+          }
+
+          const scoreEl = document.createElement('div');
+          scoreEl.className = 'band-score';
+          scoreEl.textContent = total === 0 ? '' : String(total);
+          ledWrap.appendChild(scoreEl);
+
+          band.appendChild(colIndex);
+          band.appendChild(nameStrip);
           band.appendChild(ledWrap);
-          band.appendChild(footer);
+          bindBandDrag(band, p.id, index);
           boardTrack.appendChild(band);
 
           if (!displayedScores.has(p.id)) {
@@ -859,8 +1290,153 @@
           }
         });
 
-        btnUndo.disabled = state.undoStack.length === 0;
-        requestAnimationFrame(() => scheduleAnimation());
+        syncHistoryButtons();
+        syncRankingButton();
+        requestAnimationFrame(() => {
+          fitBoardLabels();
+          scheduleAnimation();
+        });
+      }
+
+      function measureTextWidth(text, fontSizePx, weight) {
+        measureCtx.font = `${weight} ${fontSizePx}px ${BOARD_FONT}`;
+        return measureCtx.measureText(text).width;
+      }
+
+      // Ingombro reale delle cifre, per 1px di font, dentro una riga con line-height 1.
+      function digitInk(digits, weight) {
+        const refSize = 100;
+        measureCtx.font = `${weight} ${refSize}px ${BOARD_FONT}`;
+        const measures = [...digits].map(d => measureCtx.measureText(d));
+        const baseline = (refSize + measures[0].fontBoundingBoxAscent - measures[0].fontBoundingBoxDescent) / 2;
+        return {
+          width: Math.max(...measures.map(m => m.actualBoundingBoxLeft + m.actualBoundingBoxRight)) / refSize,
+          top: (baseline - Math.max(...measures.map(m => m.actualBoundingBoxAscent))) / refSize,
+          bottom: (baseline + Math.max(...measures.map(m => m.actualBoundingBoxDescent))) / refSize
+        };
+      }
+
+      function fitScores(bands, colW, mainH) {
+        const root = document.documentElement.style;
+        const avail = colW - Math.max(2, colW * 0.1);
+
+        // La misura è sempre quella di un punteggio a 3 cifre: così 5, 50 e 195 hanno cifre uguali.
+        const probe = document.createElement('div');
+        probe.className = 'band-score';
+        probe.style.cssText = 'position:absolute; visibility:hidden; transform:none;';
+        document.body.appendChild(probe);
+        const widestAt = (size) => {
+          root.setProperty('--band-score-size', `${size}px`);
+          return Math.max(...['000', ...bands.map(band => band.querySelector('.band-score').textContent)]
+            .map(text => {
+              probe.textContent = text;
+              return probe.getBoundingClientRect().width;
+            }));
+        };
+        // Il font di sistema cambia spaziatura con la dimensione: ricontrollo alla misura trovata.
+        const fitSize = (startSize, squeeze) => {
+          let size = startSize;
+          for (let k = 0; k < 6; k++) {
+            const width = widestAt(size) * squeeze;
+            if (width <= avail) break;
+            size *= avail / width;
+          }
+          return size;
+        };
+        const minReadable = 16;
+        let squeeze = 1;
+        let size = fitSize(Math.max(minReadable, Math.min(34, mainH * 0.05)), squeeze);
+        if (size < minReadable) {
+          // Colonne strette: stesse cifre condensate per tutti i punteggi, per tenerle alte.
+          squeeze = Math.max(0.7, size / minReadable);
+          size = fitSize(minReadable, squeeze);
+        }
+        probe.remove();
+        root.setProperty('--band-score-size', `${size}px`);
+        root.setProperty('--band-score-squeeze', squeeze);
+
+        const ink = digitInk('0123456789', 800);
+        scoreMetrics = { inkTop: ink.top * size, inkBottom: ink.bottom * size };
+      }
+
+      function fitRankNumbers(colW, mainH) {
+        const ink = digitInk('1234', 900);
+        const size = Math.min((colW * 0.78) / ink.width, (mainH * 0.13) / (ink.bottom - ink.top));
+        rankMetrics = { inkTop: ink.top * size, inkBottom: ink.bottom * size };
+        document.documentElement.style.setProperty('--band-rank-size', `${size}px`);
+      }
+
+      // Nomi alti quasi quanto la banda; la fascia è lunga quanto il nome più lungo, ma lascia spazio ai LED.
+      function fitNameStrip(bands, colW, mainH) {
+        const root = document.documentElement.style;
+        const names = bands.map(band => band.querySelector('.band-name'));
+        const pad = 3;
+        const maxLength = mainH * 0.38 - pad * 2;
+        let size = colW - 1.5;
+        let longest = 0;
+        for (let k = 0; k < 6; k++) {
+          root.setProperty('--band-name-size', `${size}px`);
+          longest = Math.max(...names.map(name => name.offsetHeight));
+          if (longest <= maxLength) break;
+          size *= maxLength / (longest + 0.5);
+        }
+        root.setProperty('--band-names-h', `${Math.ceil(longest + pad * 2 + 1)}px`);
+      }
+
+      // WIN ha una misura sua, così i numeri delle altre colonne non si rimpiccioliscono.
+      function fitWinLabel(colW, indexH) {
+        const win = boardTrack.querySelector('.win-text');
+        if (!win) return;
+        const root = document.documentElement.style;
+        const avail = colW - 3;
+        const minSqueeze = 0.75;
+        let size = Math.min(13, indexH - 4);
+        let width = 0;
+        for (let k = 0; k < 6; k++) {
+          root.setProperty('--band-win-size', `${size}px`);
+          width = win.offsetWidth + 0.5;
+          if (width * minSqueeze <= avail) break;
+          size *= avail / (width * minSqueeze);
+        }
+        root.setProperty('--band-win-squeeze', Math.min(1, avail / width));
+      }
+
+      function fitBoardLabels() {
+        const bands = [...boardTrack.querySelectorAll('.band')];
+        if (!bands.length) return;
+
+        const mainEl = document.querySelector('main');
+        const mainH = mainEl.clientHeight;
+        if (mainH <= 0) return;
+
+        const minColW = Math.min(...bands.map(band => band.getBoundingClientRect().width));
+
+        fitScores(bands, minColW, mainH);
+        fitRankNumbers(minColW, mainH);
+        fitNameStrip(bands, minColW, mainH);
+
+        let indexH = Math.max(14, Math.min(20, Math.round(minColW + 4)));
+        let indexSize = Math.max(7, Math.min(12, minColW - 2));
+        const widestIndex = String(state.players.length);
+        const applyIndexLayout = () => {
+          document.documentElement.style.setProperty('--band-index-h', `${indexH}px`);
+          document.documentElement.style.setProperty('--band-index-size', `${indexSize}px`);
+        };
+        applyIndexLayout();
+        for (let i = 0; i < 20; i++) {
+          const needed = measureTextWidth(widestIndex, indexSize, 800) + 3;
+          const overflowingIndex = needed > minColW || bands.some(band => {
+            const label = band.querySelector('.band-index:not(.win)');
+            if (!label) return false;
+            const br = band.getBoundingClientRect();
+            const textW = measureTextWidth(label.textContent, indexSize, 800);
+            return textW > br.width - 2.5;
+          });
+          if (!overflowingIndex || indexSize <= 6) break;
+          indexSize = Math.max(6, indexSize - 0.3);
+          applyIndexLayout();
+        }
+        fitWinLabel(minColW, indexH);
       }
 
       function openKeypad(playerId) {
@@ -884,7 +1460,7 @@
         if (!p) return;
         const total = sumRounds(p);
         const last = p.rounds.length > 0 ? p.rounds[p.rounds.length - 1] : null;
-        const entered = keypadInput === '' ? 0 : parseInt(keypadInput, 10);
+        const entered = parseKeypadValue(keypadInput);
 
         kpPlayerName.textContent = p.name;
         kpCurrentTotal.textContent = `Totale attuale: ${total} / ${MAX_LEDS}`;
@@ -918,9 +1494,20 @@
           keypadInput = '';
         } else if (k === 'BS') {
           keypadInput = keypadInput.slice(0, -1);
+        } else if (k === '-') {
+          if (keypadInput.startsWith('-')) {
+            keypadInput = keypadInput.slice(1);
+          } else if (keypadInput === '' || keypadInput === '0') {
+            keypadInput = '-';
+          } else {
+            keypadInput = '-' + keypadInput;
+          }
         } else if (/^\d$/.test(k)) {
-          if (keypadInput.length < 3) {
-            keypadInput = (keypadInput === '0' ? k : keypadInput + k);
+          const negative = keypadInput.startsWith('-');
+          const digits = negative ? keypadInput.slice(1) : keypadInput;
+          if (keypadDigitCount(keypadInput) < 3) {
+            const nextDigits = (digits === '' || digits === '0') ? k : digits + k;
+            keypadInput = (negative ? '-' : '') + nextDigits;
           }
         }
         updateKeypadUI();
@@ -948,14 +1535,18 @@
       document.getElementById('kpConfirmBtn').addEventListener('click', () => {
         const p = state.players.find(pl => pl.id === activePlayerId);
         if (!p) return;
-        const val = keypadInput === '' ? 0 : Math.min(999, parseInt(keypadInput, 10));
+        const val = parseKeypadValue(keypadInput);
 
         if (keypadMode === 'edit' && p.rounds.length > 0) {
+          if (keypadInput === '' || keypadInput === '-') {
+            closeKeypad();
+            return;
+          }
           pushUndoSnapshot();
           p.rounds[p.rounds.length - 1] = val;
           showToast(`${p.name}: ultimo round corretto a ${val}`);
         } else {
-          if (keypadInput === '') {
+          if (keypadInput === '' || keypadInput === '-') {
             closeKeypad();
             return;
           }
@@ -982,6 +1573,10 @@
           const row = document.createElement('div');
           row.className = 'player-row';
 
+          const num = document.createElement('div');
+          num.className = 'player-num';
+          num.textContent = String(idx + 1);
+
           const inp = document.createElement('input');
           inp.type = 'text';
           inp.maxLength = 18;
@@ -1006,12 +1601,28 @@
             renderBoard();
           });
 
+          row.appendChild(num);
           row.appendChild(inp);
           row.appendChild(del);
           playersList.appendChild(row);
         });
         updateLastSavedLabel();
+        updateAddPlayerButton();
+        updateAltNamesButton();
       }
+
+      function updateAltNamesButton() {
+        altNamesBtn.textContent = `Nomi a colori alternati: ${state.altNames ? 'sì' : 'no'}`;
+        altNamesBtn.classList.toggle('active-toggle', state.altNames);
+        altNamesBtn.setAttribute('aria-pressed', String(state.altNames));
+      }
+
+      altNamesBtn.addEventListener('click', () => {
+        state.altNames = !state.altNames;
+        saveState();
+        updateAltNamesButton();
+        renderBoard();
+      });
 
       btnPlayers.addEventListener('click', () => {
         renderPlayersModal();
@@ -1025,7 +1636,7 @@
         if (e.target === playersBackdrop) playersBackdrop.classList.remove('open');
       });
 
-      document.getElementById('addPlayerBtn').addEventListener('click', () => {
+      addPlayerBtn.addEventListener('click', () => {
         if (state.players.length >= MAX_PLAYERS) {
           showToast(`Massimo ${MAX_PLAYERS} giocatori`);
           return;
@@ -1057,16 +1668,59 @@
       document.getElementById('preset8').addEventListener('click', () => applyPreset(8));
       document.getElementById('preset18').addEventListener('click', () => applyPreset(18));
 
-      document.getElementById('exportBtn').addEventListener('click', () => {
-        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      function downloadBackup(blob, fileName) {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `flip7-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        a.download = fileName;
         a.click();
-        URL.revokeObjectURL(url);
-        showToast('Backup JSON scaricato');
-      });
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        showToast('Backup salvato nei download');
+      }
+
+      async function exportBackup() {
+        const fileName = `flip7-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+
+        if ('showSaveFilePicker' in window) {
+          let handle;
+          try {
+            handle = await window.showSaveFilePicker({
+              suggestedName: fileName,
+              types: [{ description: 'Backup Flip 7', accept: { 'application/json': ['.json'] } }]
+            });
+          } catch (err) {
+            if (err.name !== 'AbortError') downloadBackup(blob, fileName);
+            return;
+          }
+          try {
+            const writable = await handle.createWritable();
+            await writable.write(blob);
+            await writable.close();
+            showToast(`Backup salvato: ${handle.name}`);
+          } catch (err) {
+            console.warn('Errore esportazione:', err);
+            showToast('Backup non salvato, riprova');
+          }
+          return;
+        }
+
+        // Safari su iPhone e iPad non ha la finestra "Salva con nome": la cartella si sceglie da Condividi > Salva su File.
+        // Sul Mac quel menu non salva file, quindi lì resta il download.
+        const file = new File([blob], fileName, { type: 'application/json' });
+        if (navigator.maxTouchPoints > 1 && navigator.canShare?.({ files: [file] })) {
+          try {
+            await navigator.share({ files: [file] });
+          } catch (err) {
+            if (err.name !== 'AbortError') downloadBackup(blob, fileName);
+          }
+          return;
+        }
+
+        downloadBackup(blob, fileName);
+      }
+
+      document.getElementById('exportBtn').addEventListener('click', exportBackup);
 
       document.getElementById('importBtn').addEventListener('click', () => importFile.click());
       importFile.addEventListener('change', (e) => {
@@ -1080,7 +1734,9 @@
               throw new Error('Formato non valido');
             }
             pushUndoSnapshot();
-            state.players = data.players.slice(0, MAX_PLAYERS);
+            state.players = withSeatOrder(data).players.slice(0, MAX_PLAYERS);
+            state.rankingView = false;
+            if (typeof data.altNames === 'boolean') state.altNames = data.altNames;
             displayedScores.clear();
             saveState();
             renderPlayersModal();
@@ -1108,7 +1764,9 @@
         showToast('Partita azzerata');
       });
 
+      btnRanking.addEventListener('click', toggleRankingView);
       btnUndo.addEventListener('click', performGlobalUndo);
+      btnRedo.addEventListener('click', performGlobalRedo);
 
       async function toggleWakeLock() {
         if (!('wakeLock' in navigator)) {
@@ -1146,9 +1804,25 @@
       });
       window.addEventListener('pagehide', saveState);
       window.addEventListener('beforeunload', saveState);
-      window.addEventListener('resize', () => scheduleAnimation());
+      window.addEventListener('resize', () => {
+        fitBoardLabels();
+        scheduleAnimation();
+      });
+      window.addEventListener('orientationchange', () => {
+        setTimeout(() => {
+          fitBoardLabels();
+          scheduleAnimation();
+        }, 80);
+      });
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', () => {
+          fitBoardLabels();
+          scheduleAnimation();
+        });
+      }
 
       loadState();
+      updateAddPlayerButton();
       renderBoard();
     })();
   </script>
