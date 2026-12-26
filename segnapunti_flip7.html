@@ -115,6 +115,14 @@
     button:active { transform: scale(0.95); }
     button:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
 
+    button[hidden] { display: none; }
+
+    #btnRanking { white-space: nowrap; }
+
+    @media (max-width: 360px) {
+      #btnRanking { padding: 6px 5px; font-size: 0.7rem; }
+    }
+
     button.active-toggle {
       background: rgba(34, 197, 94, 0.16);
       border-color: rgba(34, 197, 94, 0.65);
@@ -216,7 +224,8 @@
 
     .drag-ghost.show { display: block; }
 
-    .band-rank {
+    .band-rank,
+    .band-rank-top {
       position: absolute;
       top: 0;
       left: 50%;
@@ -572,6 +581,7 @@
       <div class="save-dot" id="saveDot" title="Salvataggio automatico attivo"></div>
     </div>
     <div class="header-actions">
+      <button id="btnRanking" class="warn" title="Riordina le colonne per punteggio" hidden>Classifica</button>
       <button id="btnUndo" title="Annulla ultima azione" disabled>↩</button>
       <button id="btnRedo" title="Ripristina azione annullata" disabled>↪</button>
       <button id="btnWake" title="Mantieni schermo acceso">☀︎</button>
@@ -733,6 +743,7 @@
       let wakeEnabled = false;
 
       const boardTrack = document.getElementById('boardTrack');
+      const btnRanking = document.getElementById('btnRanking');
       const btnUndo = document.getElementById('btnUndo');
       const btnRedo = document.getElementById('btnRedo');
       const btnWake = document.getElementById('btnWake');
@@ -964,7 +975,13 @@
 
         const rankEl = ledWrap.querySelector('.band-rank');
         if (!rankEl) return;
-        rankEl.style.top = `${Math.min(litTop, scoreY) - RANK_GAP - rankMetrics.inkBottom}px`;
+        const rankY = Math.min(litTop, scoreY) - RANK_GAP - rankMetrics.inkBottom;
+        const topY = RANK_GAP - rankMetrics.inkTop;
+        rankEl.style.top = `${rankY}px`;
+        ledWrap.querySelector('.band-rank-top').style.top = `${topY}px`;
+        // Quando i due numeri si toccano resta solo quello in alto.
+        const touching = rankY + rankMetrics.inkTop <= topY + rankMetrics.inkBottom;
+        rankEl.style.visibility = touching ? 'hidden' : '';
       }
 
       function scheduleAnimation() {
@@ -1014,6 +1031,20 @@
         saveState();
         renderBoard();
         showToast(`${player.name} spostato in colonna ${toIndex + 1}`);
+      }
+
+      function sortByRanking() {
+        // A parità di punteggio resta l'ordine che c'era al tavolo.
+        const sorted = [...state.players].sort((a, b) => sumRounds(b) - sumRounds(a));
+        if (sorted.every((p, i) => p === state.players[i])) {
+          showToast('Già in ordine di classifica');
+          return;
+        }
+        pushUndoSnapshot();
+        state.players = sorted;
+        saveState();
+        renderBoard();
+        showToast('Colonne in ordine di classifica');
       }
 
       function columnIndexFromPoint(x, y) {
@@ -1149,8 +1180,14 @@
             const rankEl = document.createElement('div');
             rankEl.className = 'band-rank';
             rankEl.textContent = String(rank);
-            rankEl.setAttribute('aria-label', `Posto ${rank} in classifica`);
+            rankEl.setAttribute('aria-hidden', 'true');
             ledWrap.appendChild(rankEl);
+
+            const rankTopEl = document.createElement('div');
+            rankTopEl.className = 'band-rank-top';
+            rankTopEl.textContent = String(rank);
+            rankTopEl.setAttribute('aria-label', `Posto ${rank} in classifica`);
+            ledWrap.appendChild(rankTopEl);
           }
 
           const scoreEl = document.createElement('div');
@@ -1170,6 +1207,7 @@
         });
 
         syncHistoryButtons();
+        btnRanking.hidden = !state.players.some(p => sumRounds(p) >= MAX_LEDS);
         requestAnimationFrame(() => {
           fitBoardLabels();
           scheduleAnimation();
@@ -1641,6 +1679,7 @@
         showToast('Partita azzerata');
       });
 
+      btnRanking.addEventListener('click', sortByRanking);
       btnUndo.addEventListener('click', performGlobalUndo);
       btnRedo.addEventListener('click', performGlobalRedo);
 

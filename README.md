@@ -10,8 +10,9 @@ Apri `index.html` dal link GitHub Pages. I punteggi restano salvati nel browser 
 
 - Tocca una colonna per inserire il punteggio del round; il tasto − toglie punti
 - Il punteggio sale con la barra: sta sui LED accesi, 2 pixel sotto l'ultimo. Con pochi punti, quando la barra è più bassa delle cifre, resta in fondo alla colonna
-- Appena sopra la barra compare il posto in classifica, dal 1º al 4º. A parità di punteggio vale lo stesso posto e il successivo non salta: 1, 1, 2, 3, 4. Gli altri non mostrano il posto; chi è a 0 non mostra né posto né punteggio. In alto, in azzurro, resta il numero fisso di colonna (ordine di seduta)
+- Appena sopra la barra compare il posto in classifica, dal 1º al 4º. A parità di punteggio vale lo stesso posto e il successivo non salta: 1, 1, 2, 3, 4. Lo stesso numero è ripetuto nello spazio tra nomi e LED; quando i due si toccano resta solo quello in alto. Gli altri non mostrano il posto; chi è a 0 non mostra né posto né punteggio. In alto, in azzurro, resta il numero fisso di colonna (ordine di seduta)
 - Trascina un giocatore su un'altra colonna per riordinare i posti; i numeri di colonna restano fissi
+- **Classifica** compare prima di ↩ quando qualcuno arriva a 200: riordina le colonne dal punteggio più alto, a sinistra, al più basso. ↩ riporta l'ordine di prima
 - ↩ annulla l'ultima azione, ↪ la ripristina
 - ☀︎ tiene lo schermo acceso
 - 👥 gestisce giocatori (2–18), nomi a colori alternati (sì/no) e backup JSON
